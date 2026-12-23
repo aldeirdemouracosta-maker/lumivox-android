@@ -70,6 +70,24 @@ class BrailleTranslatorTest {
     }
 
     @Test
+    fun `desenha cada ponto na coluna certa`() {
+        assertEquals(listOf(4, 6), brailleDots('⠨'))
+        assertEquals(listOf(1, 3), brailleDots('⠅'))
+        assertEquals(
+            listOf(0 to 0, 0 to 1, 0 to 2, 1 to 0, 1 to 1, 1 to 2),
+            (1..6).map(::dotPosition)
+        )
+    }
+
+    @Test
+    fun `quebra as linhas nos espacos sem perder celas`() {
+        assertEquals(listOf("⠁⠃", "⠉⠙"), wrapBraille("⠁⠃ ⠉⠙", 2))
+        assertEquals(listOf("⠁ ⠃", "⠉"), wrapBraille("⠁ ⠃ ⠉", 4))
+        assertEquals(listOf("⠁⠃⠉", "⠙"), wrapBraille("⠁⠃⠉⠙", 3))
+        assertEquals(listOf("⠁", "", "⠃"), wrapBraille("⠁\n\n⠃", 5))
+    }
+
+    @Test
     fun `limita o tamanho do texto`() {
         val viewModel = BrailleViewModel()
 
