@@ -39,6 +39,7 @@ fun ReaderScreen(
     onListenClick: () -> Unit,
     onPasteClick: () -> Unit,
     onClearClick: () -> Unit,
+    onSaveClick: () -> Unit,
     onMicClick: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -85,7 +86,7 @@ fun ReaderScreen(
                         ) {
                             ListenButton(isReading, listen)
                             Spacer(Modifier.size(8.dp))
-                            EditButtons(canUndoClear, onPasteClick, onClearClick)
+                            EditButtons(canUndoClear, onPasteClick, onClearClick, onSaveClick)
                             VoiceRow(homeState, onMicClick)
                         }
                     }
@@ -95,7 +96,7 @@ fun ReaderScreen(
                         ToolTextField(text, "Texto para ouvir", onTextChange, Modifier.weight(1f))
                         Spacer(Modifier.size(8.dp))
                         if (!short) {
-                            EditButtons(canUndoClear, onPasteClick, onClearClick)
+                            EditButtons(canUndoClear, onPasteClick, onClearClick, onSaveClick)
                             Spacer(Modifier.size(8.dp))
                         }
                         ListenButton(isReading, listen)
@@ -111,10 +112,12 @@ fun ReaderScreen(
 private fun EditButtons(
     canUndoClear: Boolean,
     onPasteClick: () -> Unit,
-    onClearClick: () -> Unit
+    onClearClick: () -> Unit,
+    onSaveClick: () -> Unit
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         ToolButton("COLAR", onPasteClick, Modifier.weight(1f))
         ToolButton(if (canUndoClear) "DESFAZER" else "LIMPAR", onClearClick, Modifier.weight(1f))
+        ToolButton("SALVAR", onSaveClick, Modifier.weight(1f))
     }
 }

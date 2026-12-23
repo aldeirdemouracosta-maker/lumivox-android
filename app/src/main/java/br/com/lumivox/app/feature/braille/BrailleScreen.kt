@@ -3,6 +3,7 @@ package br.com.lumivox.app.feature.braille
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -47,6 +49,7 @@ fun BrailleScreen(
     onPasteClick: () -> Unit,
     onClearClick: () -> Unit,
     onCopyClick: () -> Unit,
+    onSaveClick: () -> Unit,
     onMicClick: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -87,7 +90,7 @@ fun BrailleScreen(
                             if (!short) {
                                 Controls(
                                     isReading, canUndoClear, onListenClick,
-                                    onPasteClick, onClearClick, onCopyClick
+                                    onPasteClick, onClearClick, onCopyClick, onSaveClick
                                 )
                                 VoiceRow(homeState, onMicClick)
                             }
@@ -102,7 +105,7 @@ fun BrailleScreen(
                         if (!short) {
                             Controls(
                                 isReading, canUndoClear, onListenClick,
-                                onPasteClick, onClearClick, onCopyClick
+                                onPasteClick, onClearClick, onCopyClick, onSaveClick
                             )
                             VoiceRow(homeState, onMicClick)
                         }
@@ -174,7 +177,8 @@ private fun Controls(
     onListenClick: () -> Unit,
     onPasteClick: () -> Unit,
     onClearClick: () -> Unit,
-    onCopyClick: () -> Unit
+    onCopyClick: () -> Unit,
+    onSaveClick: () -> Unit
 ) {
     Column(
         modifier = Modifier.padding(top = 8.dp),
@@ -185,6 +189,14 @@ private fun Controls(
             ToolButton(if (canUndoClear) "DESFAZER" else "LIMPAR", onClearClick, Modifier.weight(1f))
             ToolButton("COPIAR", onCopyClick, Modifier.weight(1f))
         }
-        ListenButton(isReading, onListenClick, label = "OUVIR PONTOS")
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.weight(2f)) {
+                ListenButton(isReading, onListenClick, label = "OUVIR PONTOS")
+            }
+            ToolButton("SALVAR", onSaveClick, Modifier.weight(1f))
+        }
     }
 }
