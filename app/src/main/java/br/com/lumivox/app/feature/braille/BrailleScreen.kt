@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,8 +26,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import br.com.lumivox.app.feature.home.HomeUiState
 import br.com.lumivox.app.feature.home.LumivoxBackground
 import br.com.lumivox.app.ui.components.ListenButton
@@ -144,26 +142,24 @@ private fun BrailleResult(braille: BrailleText, largeText: Boolean, modifier: Mo
             .fillMaxWidth()
             .clearAndSetSemantics { contentDescription = description }
     ) {
-        Column(
-            Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 10.dp)
-        ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
             if (missing.isNotEmpty()) {
                 Text(
                     text = "Sem conversão: $missing",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error
+                    color = MaterialTheme.colorScheme.error,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             if (braille.cellCount == 0) {
                 Text("O Braille aparece aqui.", style = MaterialTheme.typography.bodyLarge)
             } else {
-                Text(
-                    text = braille.cells,
-                    fontSize = if (largeText) 42.sp else 34.sp,
-                    lineHeight = if (largeText) 54.sp else 44.sp,
-                    letterSpacing = 2.sp
+                BrailleCells(
+                    cells = braille.cells,
+                    largeText = largeText,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
                 )
             }
         }

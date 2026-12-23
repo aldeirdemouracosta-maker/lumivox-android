@@ -17,7 +17,7 @@ data class BrailleText(val tokens: List<BrailleToken>, val unsupported: List<Str
         }
 
     private fun describeCells(cells: String): String = cells.toList().joinToString(", depois ") { cell ->
-        val dots = (1..6).filter { dot -> (cell.code - BLANK_CELL) and (1 shl (dot - 1)) != 0 }
+        val dots = brailleDots(cell)
         val prefix = if (dots.size == 1) "ponto " else "pontos "
         prefix + dots.joinToString(", ")
     }

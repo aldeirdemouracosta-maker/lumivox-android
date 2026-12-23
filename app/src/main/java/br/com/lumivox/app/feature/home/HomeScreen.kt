@@ -114,6 +114,8 @@ fun LumivoxHomeScreen(
 
         Scaffold(
             containerColor = Color.Transparent,
+            // Com o fundo transparente, os ícones sairiam pretos.
+            contentColor = MaterialTheme.colorScheme.onBackground,
             bottomBar = {
                 if (compact) {
                     LumivoxBottomBar(
