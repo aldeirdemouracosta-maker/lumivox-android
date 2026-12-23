@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,8 +23,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Edit
@@ -62,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -341,51 +346,68 @@ private fun VoicePanel(
         shape = RoundedCornerShape(24.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.64f))
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            MicActionButton(
-                isListening = uiState.isListening,
-                onClick = onMicClick,
-                size = 166.dp
-            )
-            Spacer(Modifier.height(20.dp))
-            Text(
-                text = if (uiState.isListening) "OUVINDO..." else "PRONTO PARA OUVIR",
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = if (uiState.isListening) "O que deseja fazer?" else "Toque no microfone para falar",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 6.dp)
-            )
-            Spacer(Modifier.height(22.dp))
-            Waveform(isActive = uiState.isListening)
-            Spacer(Modifier.height(22.dp))
-            Button(
-                onClick = onSpeakStatus,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        BoxWithConstraints {
+            // Celular deitado: pouca altura, então o conteúdo encolhe para o botão caber.
+            val short = maxHeight < 480.dp
+            val gap = if (short) 10.dp else 22.dp
+
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(if (short) 12.dp else 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
-                Icon(Icons.Rounded.VolumeUp, contentDescription = null)
-                Spacer(Modifier.width(10.dp))
-                Text("FALAR AGORA")
+                MicActionButton(
+                    isListening = uiState.isListening,
+                    onClick = onMicClick,
+                    size = if (short) 96.dp else 166.dp
+                )
+                Spacer(Modifier.height(gap))
+                Text(
+                    text = when {
+                        uiState.isListening -> "OUVINDO..."
+                        uiState.status == SystemStatus.PROCESSING -> "AGUARDE..."
+                        else -> "PRONTO PARA OUVIR"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = when {
+                        uiState.isListening -> "O que deseja fazer?"
+                        uiState.status == SystemStatus.PROCESSING -> uiState.statusMessage
+                        else -> "Toque no microfone para falar"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+                Spacer(Modifier.height(gap))
+                if (!short) {
+                    Waveform(isActive = uiState.isListening)
+                    Spacer(Modifier.height(gap))
+                }
+                Button(
+                    onClick = onSpeakStatus,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                ) {
+                    Icon(Icons.Rounded.VolumeUp, contentDescription = null)
+                    Spacer(Modifier.width(10.dp))
+                    Text("OUVIR MENSAGEM")
+                }
+                Spacer(Modifier.height(18.dp))
+                StatusStrip(uiState = uiState)
             }
-            Spacer(Modifier.height(18.dp))
-            StatusStrip(uiState = uiState)
         }
     }
 }
@@ -533,14 +555,16 @@ private fun MicActionButton(
     size: androidx.compose.ui.unit.Dp
 ) {
     val accent = if (isListening) FocusYellow else MaterialTheme.colorScheme.secondary
+    // Os anéis não recebem toque; no tamanho pequeno eles ocupariam metade do botão.
+    val ringGap = if (size < 100.dp) 4.dp else 10.dp
 
     Box(
         modifier = Modifier
             .size(size)
             .border(2.dp, accent.copy(alpha = 0.35f), CircleShape)
-            .padding(10.dp)
+            .padding(ringGap)
             .border(2.dp, accent.copy(alpha = 0.7f), CircleShape)
-            .padding(10.dp),
+            .padding(ringGap),
         contentAlignment = Alignment.Center
     ) {
         FloatingActionButton(
@@ -578,8 +602,10 @@ private fun LumivoxBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                // O Scaffold não afasta a bottomBar da navegação do sistema.
+                .navigationBarsPadding()
                 .height(88.dp)
-                .padding(horizontal = 18.dp, vertical = 8.dp),
+                .padding(horizontal = 18.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -627,6 +653,7 @@ private fun AccessibilitySettingsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(start = 24.dp, end = 24.dp, bottom = 32.dp)
         ) {
             Text(
@@ -669,8 +696,12 @@ private fun SettingSwitch(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 10.dp)
-            .semantics(mergeDescendants = true) {},
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange
+            )
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -685,7 +716,7 @@ private fun SettingSwitch(
         }
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
                 checkedTrackColor = MaterialTheme.colorScheme.primary

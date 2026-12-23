@@ -18,6 +18,18 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `preparar e processar mostram retorno sem indicar escuta`() {
+        val viewModel = HomeViewModel()
+
+        viewModel.beginListening()
+        viewModel.showProcessing("Processando sua fala.")
+
+        assertFalse(viewModel.uiState.value.isListening)
+        assertEquals(SystemStatus.PROCESSING, viewModel.uiState.value.status)
+        assertEquals("Processando sua fala.", viewModel.uiState.value.statusMessage)
+    }
+
+    @Test
     fun `resultado de voz volta ao estado pronto e preserva texto`() {
         val viewModel = HomeViewModel()
 
