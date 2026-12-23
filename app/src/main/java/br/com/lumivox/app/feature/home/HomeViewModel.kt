@@ -74,7 +74,7 @@ class HomeViewModel : ViewModel() {
 
     fun selectFeature(feature: FeatureAction): String {
         val message = when (feature) {
-            FeatureAction.LISTEN_TEXT -> _uiState.value.resultText
+            FeatureAction.LISTEN_TEXT -> "Ouvir texto aberto. Digite, cole ou dite um texto."
             FeatureAction.READ_PDF -> "Leitor de PDF selecionado. Escolha um documento para iniciar a leitura."
             FeatureAction.DESCRIBE_IMAGE -> "Descrição de imagem selecionada. Escolha uma foto ou abra a câmera."
             FeatureAction.CREATE_ACTIVITY -> "Criador de atividades selecionado. Informe o tema da atividade."
@@ -89,7 +89,7 @@ class HomeViewModel : ViewModel() {
                 status = SystemStatus.READY,
                 statusMessage = message,
                 resultText = message,
-                calculatorOpen = feature == FeatureAction.SPOKEN_CALCULATOR
+                openTool = feature.takeIf { tool -> tool in availableTools }
             )
         }
         return message
@@ -112,13 +112,13 @@ class HomeViewModel : ViewModel() {
         }
     }
 
-    fun closeCalculator(): String {
+    fun closeTool(): String {
         val message = "Menu principal."
         _uiState.update {
             it.copy(
                 status = SystemStatus.READY,
                 statusMessage = message,
-                calculatorOpen = false
+                openTool = null
             )
         }
         return message
@@ -161,5 +161,9 @@ class HomeViewModel : ViewModel() {
                 statusMessage = if (enabled) "Leitura automática ativada" else "Leitura automática desativada"
             )
         }
+    }
+
+    private companion object {
+        val availableTools = setOf(FeatureAction.LISTEN_TEXT, FeatureAction.SPOKEN_CALCULATOR)
     }
 }

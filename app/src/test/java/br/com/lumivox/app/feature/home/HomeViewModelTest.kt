@@ -66,14 +66,19 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `cartao da calculadora abre e fecha a ferramenta`() {
+    fun `cartoes prontos abrem e fecham a ferramenta`() {
         val viewModel = HomeViewModel()
 
-        viewModel.selectFeature(FeatureAction.SPOKEN_CALCULATOR)
-        assertTrue(viewModel.uiState.value.calculatorOpen)
+        listOf(FeatureAction.LISTEN_TEXT, FeatureAction.SPOKEN_CALCULATOR).forEach { tool ->
+            viewModel.selectFeature(tool)
+            assertEquals(tool, viewModel.uiState.value.openTool)
 
-        viewModel.closeCalculator()
-        assertFalse(viewModel.uiState.value.calculatorOpen)
+            viewModel.closeTool()
+            assertEquals(null, viewModel.uiState.value.openTool)
+        }
+
+        viewModel.selectFeature(FeatureAction.LIBRARY)
+        assertEquals(null, viewModel.uiState.value.openTool)
     }
 
     @Test

@@ -13,6 +13,7 @@ celulares, tablets e janelas redimensionáveis.
 - alto contraste, fonte ampliada e leitura automática;
 - descrições semânticas para TalkBack;
 - estado da tela centralizado em `HomeViewModel`;
+- leitura em voz alta de texto digitado, colado ou ditado;
 - calculadora falada, por teclas grandes ou conta ditada;
 - testes unitários da lógica principal;
 - automação de APK debug e release assinado no GitHub Actions.

@@ -27,6 +27,7 @@ data class HomeUiState(
     val highContrast: Boolean = false,
     val largeText: Boolean = false,
     val autoRead: Boolean = true,
-    val calculatorOpen: Boolean = false
+    /** Ferramenta aberta em tela cheia, ou null na tela inicial. */
+    val openTool: FeatureAction? = null
 )
 

@@ -1,6 +1,7 @@
 package br.com.lumivox.app
 
 import android.Manifest
+import android.content.ClipboardManager
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -22,12 +23,15 @@ import br.com.lumivox.app.feature.calculator.CalculatorViewModel
 import br.com.lumivox.app.feature.home.FeatureAction
 import br.com.lumivox.app.feature.home.HomeViewModel
 import br.com.lumivox.app.feature.home.LumivoxHomeScreen
+import br.com.lumivox.app.feature.reader.ReaderScreen
+import br.com.lumivox.app.feature.reader.ReaderViewModel
 import br.com.lumivox.app.ui.theme.LumivoxTheme
 
 class MainActivity : ComponentActivity() {
 
     private val viewModel: HomeViewModel by viewModels()
     private val calculator: CalculatorViewModel by viewModels()
+    private val reader: ReaderViewModel by viewModels()
     private lateinit var textToSpeech: TextToSpeechController
     private lateinit var speechRecognition: SpeechRecognitionController
 
@@ -47,9 +51,22 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        textToSpeech = TextToSpeechController(this) {
-            viewModel.showError(VOICE_UNAVAILABLE)
-        }
+        textToSpeech = TextToSpeechController(
+            context = this,
+            listener = object : TextToSpeechController.Listener {
+                override fun onUnavailable() {
+                    viewModel.showError(VOICE_UNAVAILABLE)
+                }
+
+                override fun onReadingChanged(reading: Boolean) {
+                    reader.onReadingChanged(reading)
+                }
+
+                override fun onReadingFinished() {
+                    viewModel.showMessage("Leitura concluída.")
+                }
+            }
+        )
         speechRecognition = SpeechRecognitionController(
             context = this,
             listener = object : SpeechRecognitionController.Listener {
@@ -71,6 +88,10 @@ class MainActivity : ComponentActivity() {
 
                 override fun onResult(text: String) {
                     viewModel.onSpeechResult(text)
+                    if (viewModel.uiState.value.openTool == FeatureAction.LISTEN_TEXT) {
+                        handleReaderSpeech(text.trim())
+                        return
+                    }
                     if (handleCalculatorSpeech(text)) return
 
                     val feature = viewModel.resolveVoiceCommand(text)
@@ -97,17 +118,33 @@ class MainActivity : ComponentActivity() {
                 highContrast = uiState.highContrast,
                 largeText = uiState.largeText
             ) {
-                if (uiState.calculatorOpen) {
+                BackHandler(enabled = uiState.openTool != null, onBack = ::closeTool)
+
+                if (uiState.openTool == FeatureAction.LISTEN_TEXT) {
+                    ReaderScreen(
+                        text = reader.text,
+                        isReading = reader.isReading,
+                        canUndoClear = reader.canUndoClear,
+                        homeState = uiState,
+                        onTextChange = { value ->
+                            if (!reader.updateText(value)) inform(TEXT_CUT, isError = true)
+                        },
+                        onListenClick = ::toggleReading,
+                        onPasteClick = ::pasteText,
+                        onClearClick = ::clearText,
+                        onMicClick = ::requestVoiceInput,
+                        onBack = ::closeTool
+                    )
+                } else if (uiState.openTool == FeatureAction.SPOKEN_CALCULATOR) {
                     val calculatorState by calculator.uiState.collectAsStateWithLifecycle()
 
-                    BackHandler(onBack = ::closeCalculator)
                     CalculatorScreen(
                         state = calculatorState,
                         description = remember(calculatorState) { calculator.describe() },
                         homeState = uiState,
                         onKey = ::handleCalculatorKey,
                         onMicClick = ::requestVoiceInput,
-                        onBack = ::closeCalculator
+                        onBack = ::closeTool
                     )
                 } else LumivoxHomeScreen(
                     uiState = uiState,
@@ -182,10 +219,63 @@ class MainActivity : ComponentActivity() {
     private fun handleFeature(feature: FeatureAction) {
         speechRecognition.cancel()
         val message = viewModel.selectFeature(feature)
-        if (feature == FeatureAction.LISTEN_TEXT || viewModel.uiState.value.autoRead) {
-            val spoken = textToSpeech.speak(message)
-            if (!spoken && feature == FeatureAction.LISTEN_TEXT) {
-                viewModel.showError(VOICE_UNAVAILABLE)
+        if (viewModel.uiState.value.autoRead) textToSpeech.speak(message)
+    }
+
+    /** Mostra um aviso e o fala quando a leitura automática está ligada. */
+    private fun inform(message: String, isError: Boolean = false) {
+        if (isError) viewModel.showError(message) else viewModel.showMessage(message)
+        if (viewModel.uiState.value.autoRead) textToSpeech.speak(message)
+    }
+
+    private fun toggleReading() {
+        speechRecognition.cancel()
+        when {
+            reader.isReading -> {
+                textToSpeech.stop()
+                viewModel.showMessage("Leitura parada.")
+            }
+            reader.text.isBlank() -> inform("Digite, cole ou dite um texto primeiro.", isError = true)
+            textToSpeech.read(reader.text) -> viewModel.showMessage("Lendo o texto.")
+            else -> viewModel.showError(VOICE_UNAVAILABLE)
+        }
+    }
+
+    private fun pasteText() {
+        speechRecognition.cancel()
+        val copied = getSystemService(ClipboardManager::class.java)
+            ?.primaryClip
+            ?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)
+            ?.text
+            ?.toString()
+        when {
+            copied.isNullOrBlank() -> inform("Não há texto copiado para colar.", isError = true)
+            reader.append(copied, separator = "\n") -> inform("Texto colado.")
+            else -> inform(TEXT_CUT, isError = true)
+        }
+    }
+
+    private fun clearText() {
+        speechRecognition.cancel()
+        textToSpeech.stop()
+        inform(reader.clearOrUndo())
+    }
+
+    /** Em "Ouvir texto", só frases exatas são comandos; o resto entra no texto. */
+    private fun handleReaderSpeech(spoken: String) {
+        when (spoken.lowercase()) {
+            "" -> Unit
+            "voltar", "fechar" -> closeTool()
+            "ouvir", "ler", "ler texto" -> toggleReading()
+            "limpar", "apagar tudo" ->
+                if (reader.text.isNotEmpty()) clearText() else inform("Não há texto para limpar.")
+            "desfazer" ->
+                if (reader.canUndoClear) clearText() else inform("Não há nada para desfazer.")
+            else -> if (reader.append(spoken)) {
+                inform("Texto adicionado: $spoken")
+            } else {
+                inform(TEXT_CUT, isError = true)
             }
         }
     }
@@ -210,12 +300,12 @@ class MainActivity : ComponentActivity() {
 
     /** Retorna true quando a fala já foi tratada pela calculadora. */
     private fun handleCalculatorSpeech(text: String): Boolean {
-        val open = viewModel.uiState.value.calculatorOpen
+        val open = viewModel.uiState.value.openTool == FeatureAction.SPOKEN_CALCULATOR
         if (text.isBlank()) return open
 
         val command = text.trim().lowercase()
         if (open && command in setOf("voltar", "fechar", "sair", "menu")) {
-            closeCalculator()
+            closeTool()
             return true
         }
         if (open && command in setOf("limpar", "apagar tudo", "nova conta")) {
@@ -242,14 +332,15 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
-    private fun closeCalculator() {
+    private fun closeTool() {
         speechRecognition.cancel()
-        val message = viewModel.closeCalculator()
+        textToSpeech.stop()
+        val message = viewModel.closeTool()
         if (viewModel.uiState.value.autoRead) textToSpeech.speak(message)
     }
 
     override fun onStop() {
-        // Ao girar a tela ou sair do app, evita que o estado "Ouvindo" fique preso.
+        // Ao sair do app, evita que o estado "Ouvindo" fique preso.
         speechRecognition.cancel()
         super.onStop()
     }
@@ -261,6 +352,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val TEXT_CUT = "O texto passou do limite de 50 mil caracteres e foi cortado."
         const val VOICE_UNAVAILABLE =
             "Voz em português indisponível. Instale-a nas configurações de texto para fala do Android e reinicie o LUMIVOX."
     }

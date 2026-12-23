@@ -18,13 +18,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,7 +33,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -44,8 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.com.lumivox.app.feature.home.HomeUiState
 import br.com.lumivox.app.feature.home.LumivoxBackground
-import br.com.lumivox.app.feature.home.MicActionButton
-import br.com.lumivox.app.feature.home.StatusStrip
+import br.com.lumivox.app.ui.components.ToolTopBar
+import br.com.lumivox.app.ui.components.VoiceRow
 
 private val keyRows = listOf(
     listOf(CalculatorKey.CLEAR, CalculatorKey.BACKSPACE, CalculatorKey.LISTEN, CalculatorKey.DIVIDE_KEY),
@@ -82,7 +79,7 @@ fun CalculatorScreen(
                                 .weight(0.42f)
                                 .fillMaxHeight()
                         ) {
-                            CalculatorTopBar(onBack)
+                            ToolTopBar("CALCULADORA FALADA", onBack)
                             CalculatorDisplay(state, description, homeState.autoRead, Modifier.weight(1f))
                             VoiceRow(homeState, onMicClick)
                         }
@@ -96,7 +93,7 @@ fun CalculatorScreen(
                     }
                 } else {
                     Column {
-                        CalculatorTopBar(onBack)
+                        ToolTopBar("CALCULADORA FALADA", onBack)
                         CalculatorDisplay(
                             state,
                             description,
@@ -110,20 +107,6 @@ fun CalculatorScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun CalculatorTopBar(onBack: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack, modifier = Modifier.size(52.dp)) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Voltar ao menu principal")
-        }
-        Text(
-            text = "CALCULADORA FALADA",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.semantics { heading() }
-        )
     }
 }
 
@@ -246,23 +229,5 @@ private fun KeyButton(
                 modifier = Modifier.clearAndSetSemantics {}
             )
         }
-    }
-}
-
-@Composable
-private fun VoiceRow(homeState: HomeUiState, onMicClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        MicActionButton(
-            isListening = homeState.isListening,
-            onClick = onMicClick,
-            size = 76.dp
-        )
-        StatusStrip(uiState = homeState, modifier = Modifier.weight(1f))
     }
 }
