@@ -106,10 +106,24 @@ def outros():
     card("Ajuda"); wait("Primeiros passos"); shot("09-ajuda"); ok("Ajuda abre"); tap("Voltar ao menu principal")
     card("Descrever imagem"); wait("ainda não está disponível", True); shot("10-aviso-em-breve"); ok("aviso do cartão")
 
+def visual():
+    start(); card("Braille"); write("Lumivox PDF 12,5 e um texto comprido para quebrar a linha em Braille")
+    shot("11-braille-comprido"); adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
+    adb("shell", "settings", "put", "system", "user_rotation", "1"); time.sleep(3); shot("12-braille-deitado")
+    adb("shell", "settings", "put", "system", "user_rotation", "0"); time.sleep(3)
+    tap("Voltar ao menu principal"); tap("Abrir configurações de acessibilidade")
+    shot("13-ajustes")
+    for i in (0, 1):
+        n = [n for n in nodes() if n.get("checkable") == "true"][i]
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+        adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(1)
+    adb("shell", "input", "keyevent", "BACK"); time.sleep(1); shot("14-inicio-contraste-fonte")
+    card("Braille"); shot("15-braille-contraste-fonte"); ok("roteiro visual")
+
 adb("install", "-r", "lumivox-release-teste.apk")
 adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "0")
 try:
-    {"textos": textos, "pdf": pdf, "outros": outros}[sys.argv[1]]()
+    {"textos": textos, "pdf": pdf, "outros": outros, "visual": visual}[sys.argv[1]]()
 finally:
     log = adb("logcat", "-d", "-b", "crash", check=False).decode("utf-8", "replace")
     print("FALHAS DO APP:", log if APP in log else "nenhuma")

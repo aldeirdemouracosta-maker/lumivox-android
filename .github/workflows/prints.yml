@@ -15,13 +15,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        roteiro: [ textos, pdf, outros ]
+        roteiro: [ textos, pdf, outros, visual ]
     steps:
       - uses: actions/checkout@v4
-      - name: Baixar a versão final de teste do PR 10
+      - name: Baixar a versão final de teste do PR 11
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download 51404468192 --name Lumivox-Android-release-teste
+        run: gh run download "$(cat tools/run-id.txt)" --name Lumivox-Android-release-teste
       - name: Liberar aceleração do emulador
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
