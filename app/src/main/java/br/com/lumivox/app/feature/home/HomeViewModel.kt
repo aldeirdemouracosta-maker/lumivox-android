@@ -81,7 +81,7 @@ class HomeViewModel : ViewModel() {
             FeatureAction.BRAILLE -> "Braille aberto. Digite, cole ou dite um texto para converter."
             FeatureAction.SPOKEN_CALCULATOR -> "Calculadora falada aberta. Digite ou fale uma conta."
             FeatureAction.LIBRARY -> "Biblioteca aberta."
-            FeatureAction.HELP -> "Ajuda selecionada. Diga ou escolha o recurso sobre o qual deseja orientação."
+            FeatureAction.HELP -> "Ajuda aberta. Diga o nome de um recurso ou toque em ouvir."
         }
 
         _uiState.update {
@@ -169,7 +169,8 @@ class HomeViewModel : ViewModel() {
             FeatureAction.READ_PDF,
             FeatureAction.BRAILLE,
             FeatureAction.SPOKEN_CALCULATOR,
-            FeatureAction.LIBRARY
+            FeatureAction.LIBRARY,
+            FeatureAction.HELP
         )
     }
 }

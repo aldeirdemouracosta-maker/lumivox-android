@@ -82,7 +82,7 @@ automático do Android. Desinstalar o app apaga os textos.
 
 ## 6. Limites desta entrega inicial
 
-O reconhecimento, a síntese de voz, "Ouvir texto", "Ler PDF", "Braille", "Biblioteca" e a calculadora falada estão implementados. Os cartões
+O reconhecimento, a síntese de voz, "Ouvir texto", "Ler PDF", "Braille", "Biblioteca", "Ajuda" e a calculadora falada estão implementados. Os cartões
 de imagem e atividades têm estado, retorno textual e retorno
 falado, mas suas ferramentas internas serão implementadas como features independentes
 nas próximas etapas. Chamadas de IA deverão usar um serviço intermediário protegido;

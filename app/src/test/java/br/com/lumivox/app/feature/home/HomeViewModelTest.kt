@@ -74,7 +74,8 @@ class HomeViewModelTest {
             FeatureAction.READ_PDF,
             FeatureAction.BRAILLE,
             FeatureAction.SPOKEN_CALCULATOR,
-            FeatureAction.LIBRARY
+            FeatureAction.LIBRARY,
+            FeatureAction.HELP
         ).forEach { tool ->
             viewModel.selectFeature(tool)
             assertEquals(tool, viewModel.uiState.value.openTool)
@@ -83,7 +84,7 @@ class HomeViewModelTest {
             assertEquals(null, viewModel.uiState.value.openTool)
         }
 
-        viewModel.selectFeature(FeatureAction.HELP)
+        viewModel.selectFeature(FeatureAction.DESCRIBE_IMAGE)
         assertEquals(null, viewModel.uiState.value.openTool)
     }
 

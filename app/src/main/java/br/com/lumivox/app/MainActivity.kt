@@ -26,6 +26,12 @@ import br.com.lumivox.app.feature.calculator.CalculatorFeedback
 import br.com.lumivox.app.feature.calculator.CalculatorKey
 import br.com.lumivox.app.feature.calculator.CalculatorScreen
 import br.com.lumivox.app.feature.calculator.CalculatorViewModel
+import br.com.lumivox.app.feature.help.HelpCommand
+import br.com.lumivox.app.feature.help.HelpScreen
+import br.com.lumivox.app.feature.help.HelpTopic
+import br.com.lumivox.app.feature.help.HelpViewModel
+import br.com.lumivox.app.feature.help.helpTopics
+import br.com.lumivox.app.feature.help.parseHelpCommand
 import br.com.lumivox.app.feature.home.FeatureAction
 import br.com.lumivox.app.feature.home.HomeViewModel
 import br.com.lumivox.app.feature.home.LumivoxHomeScreen
@@ -54,6 +60,7 @@ class MainActivity : ComponentActivity() {
     private val pdf: PdfViewModel by viewModels()
     private val braille: BrailleViewModel by viewModels()
     private val library: LibraryViewModel by viewModels()
+    private val help: HelpViewModel by viewModels()
 
     /** Texto em edição na ferramenta aberta. */
     private val textTool: ReaderViewModel
@@ -99,6 +106,7 @@ class MainActivity : ComponentActivity() {
                     pdf.onReadingChanged(reading)
                     braille.onReadingChanged(reading)
                     library.onReadingChanged(reading)
+                    help.onReadingChanged(reading)
                 }
 
                 override fun onReadingFinished() {
@@ -138,6 +146,10 @@ class MainActivity : ComponentActivity() {
                     }
                     if (tool == FeatureAction.LIBRARY) {
                         handleLibrarySpeech(text)
+                        return
+                    }
+                    if (tool == FeatureAction.HELP) {
+                        handleHelpSpeech(text)
                         return
                     }
                     if (tool == FeatureAction.READ_PDF) {
@@ -219,6 +231,15 @@ class MainActivity : ComponentActivity() {
                         onDeleteClick = ::deleteSaved,
                         onUndoClick = ::undoDelete,
                         onListenClick = ::toggleLibraryReading,
+                        onMicClick = ::requestVoiceInput,
+                        onBack = ::closeTool
+                    )
+                } else if (uiState.openTool == FeatureAction.HELP) {
+                    HelpScreen(
+                        reading = help.reading,
+                        homeState = uiState,
+                        onListenClick = ::toggleHelpReading,
+                        onOpenClick = ::openFromHelp,
                         onMicClick = ::requestVoiceInput,
                         onBack = ::closeTool
                     )
@@ -463,6 +484,42 @@ class MainActivity : ComponentActivity() {
         val item = library.library.items.getOrNull(number - 1)
         if (item == null) inform("Não há o texto $number. ${library.library.summary()}", isError = true)
         return item
+    }
+
+    /** Tocar no assunto que está sendo lido para a leitura; em outro, troca o assunto. */
+    private fun toggleHelpReading(topics: List<HelpTopic>) {
+        speechRecognition.cancel()
+        when {
+            help.reading == topics -> {
+                textToSpeech.stop()
+                viewModel.showMessage("Leitura parada.")
+            }
+            textToSpeech.read(topics.joinToString("\n") { it.spoken }) -> {
+                help.onReadingStarted(topics)
+                val subject = topics.singleOrNull()?.title ?: "toda a ajuda"
+                viewModel.showMessage("Lendo: $subject.")
+            }
+            else -> viewModel.showError(VOICE_UNAVAILABLE)
+        }
+    }
+
+    private fun openFromHelp(feature: FeatureAction) {
+        textToSpeech.stop()
+        handleFeature(feature)
+    }
+
+    private fun handleHelpSpeech(spoken: String) {
+        if (spoken.isBlank()) return
+        when (val command = parseHelpCommand(spoken, viewModel::resolveVoiceCommand)) {
+            HelpCommand.ListenAll -> toggleHelpReading(helpTopics)
+            HelpCommand.Close -> closeTool()
+            is HelpCommand.Explain -> toggleHelpReading(listOf(command.topic))
+            is HelpCommand.Open -> openFromHelp(command.feature)
+            null -> inform(
+                "Não entendi. Diga o nome de um recurso, como Braille, ou ouvir tudo.",
+                isError = true
+            )
+        }
     }
 
     private fun choosePdf() {

@@ -13,6 +13,7 @@ celulares, tablets e janelas redimensionáveis.
 - alto contraste, fonte ampliada e leitura automática;
 - descrições semânticas para TalkBack;
 - estado da tela centralizado em `HomeViewModel`;
+- ajuda falada sobre cada recurso e seus comandos de voz;
 - biblioteca de textos salvos no aparelho, para abrir em Ouvir texto ou Braille;
 - conversão de texto em Braille de seis pontos, com descrição falada dos pontos;
 - leitura de PDFs com texto, página por página, sem internet;
