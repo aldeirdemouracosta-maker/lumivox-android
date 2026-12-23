@@ -65,7 +65,8 @@ Nunca envie o arquivo `.jks` ou senhas ao repositório.
 ## GitHub Actions
 
 O fluxo `.github/workflows/android-build.yml` gera o APK debug em cada `push` ou
-pull request. A execução manual também pode gerar o release assinado após cadastrar
+pull request, e também um APK release de teste, compactado como a versão final e
+assinado com uma chave descartável, que não serve para publicar. A execução manual também pode gerar o APK e o AAB (Play Store) assinados após cadastrar
 os seguintes segredos no repositório:
 
 - `LUMIVOX_KEYSTORE_BASE64`
