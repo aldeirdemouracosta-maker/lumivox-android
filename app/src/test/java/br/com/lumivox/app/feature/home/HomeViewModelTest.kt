@@ -84,8 +84,19 @@ class HomeViewModelTest {
             assertEquals(null, viewModel.uiState.value.openTool)
         }
 
-        viewModel.selectFeature(FeatureAction.DESCRIBE_IMAGE)
-        assertEquals(null, viewModel.uiState.value.openTool)
+    }
+
+    @Test
+    fun `cartoes que ainda nao funcionam avisam e continuam na tela inicial`() {
+        val viewModel = HomeViewModel()
+
+        listOf(FeatureAction.DESCRIBE_IMAGE, FeatureAction.CREATE_ACTIVITY).forEach { feature ->
+            val message = viewModel.selectFeature(feature)
+
+            assertTrue(message, message.startsWith("${feature.title} ainda não está disponível"))
+            assertEquals(message, viewModel.uiState.value.statusMessage)
+            assertEquals(null, viewModel.uiState.value.openTool)
+        }
     }
 
     @Test
