@@ -69,7 +69,11 @@ class HomeViewModelTest {
     fun `cartoes prontos abrem e fecham a ferramenta`() {
         val viewModel = HomeViewModel()
 
-        listOf(FeatureAction.LISTEN_TEXT, FeatureAction.SPOKEN_CALCULATOR).forEach { tool ->
+        listOf(
+            FeatureAction.LISTEN_TEXT,
+            FeatureAction.READ_PDF,
+            FeatureAction.SPOKEN_CALCULATOR
+        ).forEach { tool ->
             viewModel.selectFeature(tool)
             assertEquals(tool, viewModel.uiState.value.openTool)
 
