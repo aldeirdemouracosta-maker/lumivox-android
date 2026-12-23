@@ -26,6 +26,7 @@ data class HomeUiState(
     val isListening: Boolean = false,
     val highContrast: Boolean = false,
     val largeText: Boolean = false,
-    val autoRead: Boolean = true
+    val autoRead: Boolean = true,
+    val calculatorOpen: Boolean = false
 )
 
