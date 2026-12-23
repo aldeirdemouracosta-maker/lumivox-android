@@ -4,15 +4,21 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.lumivox.app.core.accessibility.SpeechRecognitionController
 import br.com.lumivox.app.core.accessibility.TextToSpeechController
+import br.com.lumivox.app.feature.calculator.CalculatorFeedback
+import br.com.lumivox.app.feature.calculator.CalculatorKey
+import br.com.lumivox.app.feature.calculator.CalculatorScreen
+import br.com.lumivox.app.feature.calculator.CalculatorViewModel
 import br.com.lumivox.app.feature.home.FeatureAction
 import br.com.lumivox.app.feature.home.HomeViewModel
 import br.com.lumivox.app.feature.home.LumivoxHomeScreen
@@ -21,6 +27,7 @@ import br.com.lumivox.app.ui.theme.LumivoxTheme
 class MainActivity : ComponentActivity() {
 
     private val viewModel: HomeViewModel by viewModels()
+    private val calculator: CalculatorViewModel by viewModels()
     private lateinit var textToSpeech: TextToSpeechController
     private lateinit var speechRecognition: SpeechRecognitionController
 
@@ -64,6 +71,8 @@ class MainActivity : ComponentActivity() {
 
                 override fun onResult(text: String) {
                     viewModel.onSpeechResult(text)
+                    if (handleCalculatorSpeech(text)) return
+
                     val feature = viewModel.resolveVoiceCommand(text)
                     if (feature != null) {
                         handleFeature(feature)
@@ -88,7 +97,19 @@ class MainActivity : ComponentActivity() {
                 highContrast = uiState.highContrast,
                 largeText = uiState.largeText
             ) {
-                LumivoxHomeScreen(
+                if (uiState.calculatorOpen) {
+                    val calculatorState by calculator.uiState.collectAsStateWithLifecycle()
+
+                    BackHandler(onBack = ::closeCalculator)
+                    CalculatorScreen(
+                        state = calculatorState,
+                        description = remember(calculatorState) { calculator.describe() },
+                        homeState = uiState,
+                        onKey = ::handleCalculatorKey,
+                        onMicClick = ::requestVoiceInput,
+                        onBack = ::closeCalculator
+                    )
+                } else LumivoxHomeScreen(
                     uiState = uiState,
                     onMicClick = ::requestVoiceInput,
                     onFeatureClick = { feature -> handleFeature(feature) },
@@ -167,6 +188,64 @@ class MainActivity : ComponentActivity() {
                 viewModel.showError(VOICE_UNAVAILABLE)
             }
         }
+    }
+
+    private fun handleCalculatorKey(key: CalculatorKey) {
+        speechRecognition.cancel()
+        // O botão de ouvir fala mesmo com a leitura automática desligada.
+        announce(calculator.press(key), always = key == CalculatorKey.LISTEN)
+    }
+
+    private fun announce(feedback: CalculatorFeedback, always: Boolean = false) {
+        when {
+            feedback.isError -> viewModel.showError(feedback.message)
+            feedback.important -> viewModel.showMessage(feedback.message)
+        }
+        if (always || viewModel.uiState.value.autoRead) {
+            if (!textToSpeech.speak(feedback.message) && always) {
+                viewModel.showError(VOICE_UNAVAILABLE)
+            }
+        }
+    }
+
+    /** Retorna true quando a fala já foi tratada pela calculadora. */
+    private fun handleCalculatorSpeech(text: String): Boolean {
+        val open = viewModel.uiState.value.calculatorOpen
+        if (text.isBlank()) return open
+
+        val command = text.trim().lowercase()
+        if (open && command in setOf("voltar", "fechar", "sair", "menu")) {
+            closeCalculator()
+            return true
+        }
+        if (open && command in setOf("limpar", "apagar tudo", "nova conta")) {
+            announce(calculator.clear())
+            return true
+        }
+
+        // Uma conta também pode ser ditada direto na tela inicial.
+        val feedback = calculator.calculateSpoken(text, continueResult = open)
+        if (feedback != null) {
+            if (!open) viewModel.selectFeature(FeatureAction.SPOKEN_CALCULATOR)
+            announce(feedback)
+            return true
+        }
+        if (!open || viewModel.resolveVoiceCommand(text) != null) return false
+
+        announce(
+            CalculatorFeedback(
+                "Não entendi a conta. Diga, por exemplo, doze mais oito.",
+                important = true,
+                isError = true
+            )
+        )
+        return true
+    }
+
+    private fun closeCalculator() {
+        speechRecognition.cancel()
+        val message = viewModel.closeCalculator()
+        if (viewModel.uiState.value.autoRead) textToSpeech.speak(message)
     }
 
     override fun onStop() {

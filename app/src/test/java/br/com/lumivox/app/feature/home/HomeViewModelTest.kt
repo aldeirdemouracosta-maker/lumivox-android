@@ -66,6 +66,17 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `cartao da calculadora abre e fecha a ferramenta`() {
+        val viewModel = HomeViewModel()
+
+        viewModel.selectFeature(FeatureAction.SPOKEN_CALCULATOR)
+        assertTrue(viewModel.uiState.value.calculatorOpen)
+
+        viewModel.closeCalculator()
+        assertFalse(viewModel.uiState.value.calculatorOpen)
+    }
+
+    @Test
     fun `comando de voz abre recurso correspondente`() {
         val viewModel = HomeViewModel()
 

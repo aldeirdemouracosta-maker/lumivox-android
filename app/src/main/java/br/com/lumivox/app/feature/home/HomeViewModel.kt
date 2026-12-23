@@ -79,7 +79,7 @@ class HomeViewModel : ViewModel() {
             FeatureAction.DESCRIBE_IMAGE -> "Descrição de imagem selecionada. Escolha uma foto ou abra a câmera."
             FeatureAction.CREATE_ACTIVITY -> "Criador de atividades selecionado. Informe o tema da atividade."
             FeatureAction.BRAILLE -> "Recurso Braille selecionado."
-            FeatureAction.SPOKEN_CALCULATOR -> "Calculadora falada selecionada."
+            FeatureAction.SPOKEN_CALCULATOR -> "Calculadora falada aberta. Digite ou fale uma conta."
             FeatureAction.LIBRARY -> "Biblioteca acessível selecionada."
             FeatureAction.HELP -> "Ajuda selecionada. Diga ou escolha o recurso sobre o qual deseja orientação."
         }
@@ -88,7 +88,8 @@ class HomeViewModel : ViewModel() {
             it.copy(
                 status = SystemStatus.READY,
                 statusMessage = message,
-                resultText = message
+                resultText = message,
+                calculatorOpen = feature == FeatureAction.SPOKEN_CALCULATOR
             )
         }
         return message
@@ -109,6 +110,18 @@ class HomeViewModel : ViewModel() {
             "ouvir" in command || "ler texto" in command -> FeatureAction.LISTEN_TEXT
             else -> null
         }
+    }
+
+    fun closeCalculator(): String {
+        val message = "Menu principal."
+        _uiState.update {
+            it.copy(
+                status = SystemStatus.READY,
+                statusMessage = message,
+                calculatorOpen = false
+            )
+        }
+        return message
     }
 
     fun showMessage(message: String) {

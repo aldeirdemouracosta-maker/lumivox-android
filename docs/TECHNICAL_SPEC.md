@@ -79,8 +79,8 @@ Serviços Android usados:
 
 ## 6. Limites desta entrega inicial
 
-O reconhecimento e a síntese de voz estão implementados. Os cartões de PDF, imagem,
-atividades, calculadora, biblioteca e Braille têm estado, retorno textual e retorno
+O reconhecimento, a síntese de voz e a calculadora falada estão implementados. Os cartões
+de PDF, imagem, atividades, biblioteca e Braille têm estado, retorno textual e retorno
 falado, mas suas ferramentas internas serão implementadas como features independentes
 nas próximas etapas. Chamadas de IA deverão usar um serviço intermediário protegido;
 nenhuma chave privada deve ficar dentro do APK.

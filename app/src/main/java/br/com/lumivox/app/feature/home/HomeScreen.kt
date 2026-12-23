@@ -169,7 +169,7 @@ fun LumivoxHomeScreen(
 }
 
 @Composable
-private fun LumivoxBackground(content: @Composable () -> Unit) {
+internal fun LumivoxBackground(content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -293,7 +293,7 @@ private fun ExpandedHomeContent(
 }
 
 @Composable
-private fun StatusStrip(uiState: HomeUiState, modifier: Modifier = Modifier) {
+internal fun StatusStrip(uiState: HomeUiState, modifier: Modifier = Modifier) {
     val color = when (uiState.status) {
         SystemStatus.READY -> MaterialTheme.colorScheme.secondary
         SystemStatus.LISTENING -> FocusYellow
@@ -549,7 +549,7 @@ private fun featureGradient(feature: FeatureAction, highContrast: Boolean): List
 }
 
 @Composable
-private fun MicActionButton(
+internal fun MicActionButton(
     isListening: Boolean,
     onClick: () -> Unit,
     size: androidx.compose.ui.unit.Dp
