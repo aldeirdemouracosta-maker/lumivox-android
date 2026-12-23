@@ -11,6 +11,16 @@ class HomeViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
+    fun showProcessing(message: String) {
+        _uiState.update {
+            it.copy(
+                status = SystemStatus.PROCESSING,
+                statusMessage = message,
+                isListening = false
+            )
+        }
+    }
+
     fun beginListening() {
         _uiState.update {
             it.copy(
@@ -104,6 +114,12 @@ class HomeViewModel : ViewModel() {
     fun showMessage(message: String) {
         _uiState.update {
             it.copy(status = SystemStatus.READY, statusMessage = message)
+        }
+    }
+
+    fun showError(message: String) {
+        _uiState.update {
+            it.copy(status = SystemStatus.ERROR, statusMessage = message)
         }
     }
 
