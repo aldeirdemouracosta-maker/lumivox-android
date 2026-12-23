@@ -1,0 +1,42 @@
+name: Prints no emulador
+
+on:
+  push:
+    branches: [ "chore/prints-emulador" ]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  prints:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        roteiro: [ textos, pdf, outros ]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Baixar a versão final de teste do PR 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 51404468192 --name Lumivox-Android-release-teste
+      - name: Liberar aceleração do emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: python3 tools/prints.py ${{ matrix.roteiro }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prints-${{ matrix.roteiro }}
+          path: prints
