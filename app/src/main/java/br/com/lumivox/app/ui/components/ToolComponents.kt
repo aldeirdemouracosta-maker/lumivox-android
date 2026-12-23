@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -20,6 +21,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import br.com.lumivox.app.feature.home.HomeUiState
@@ -68,7 +71,26 @@ internal fun VoiceRow(homeState: HomeUiState, onMicClick: () -> Unit) {
 }
 
 @Composable
-internal fun ListenButton(isReading: Boolean, onClick: () -> Unit) {
+internal fun ToolTextField(
+    text: String,
+    label: String,
+    onTextChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    OutlinedTextField(
+        value = text,
+        onValueChange = onTextChange,
+        label = { Text(label) },
+        placeholder = { Text("Digite, cole ou dite um texto") },
+        textStyle = MaterialTheme.typography.bodyLarge,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+internal fun ListenButton(isReading: Boolean, onClick: () -> Unit, label: String = "OUVIR") {
     val colors = MaterialTheme.colorScheme
     Button(
         onClick = onClick,
@@ -89,7 +111,7 @@ internal fun ListenButton(isReading: Boolean, onClick: () -> Unit) {
         )
         Spacer(Modifier.width(12.dp))
         Text(
-            text = if (isReading) "PARAR" else "OUVIR",
+            text = if (isReading) "PARAR" else label,
             style = MaterialTheme.typography.titleLarge
         )
     }
@@ -105,7 +127,7 @@ internal fun ToolButton(label: String, onClick: () -> Unit, modifier: Modifier =
             contentColor = MaterialTheme.colorScheme.onSurface
         ),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 12.dp),
         modifier = modifier.heightIn(min = 56.dp)
     ) {
         Text(label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)

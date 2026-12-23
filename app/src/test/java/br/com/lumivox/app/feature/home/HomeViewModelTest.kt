@@ -72,6 +72,7 @@ class HomeViewModelTest {
         listOf(
             FeatureAction.LISTEN_TEXT,
             FeatureAction.READ_PDF,
+            FeatureAction.BRAILLE,
             FeatureAction.SPOKEN_CALCULATOR
         ).forEach { tool ->
             viewModel.selectFeature(tool)

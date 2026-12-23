@@ -13,6 +13,7 @@ celulares, tablets e janelas redimensionáveis.
 - alto contraste, fonte ampliada e leitura automática;
 - descrições semânticas para TalkBack;
 - estado da tela centralizado em `HomeViewModel`;
+- conversão de texto em Braille de seis pontos, com descrição falada dos pontos;
 - leitura de PDFs com texto, página por página, sem internet;
 - leitura em voz alta de texto digitado, colado ou ditado;
 - calculadora falada, por teclas grandes ou conta ditada;
@@ -20,8 +21,7 @@ celulares, tablets e janelas redimensionáveis.
 - automação de APK debug e release assinado no GitHub Actions.
 
 Os oito recursos estão navegáveis e fornecem retorno falado. Descrição de imagem,
-criação por IA, biblioteca e conteúdo Braille são camadas funcionais das próximas
-etapas. PDFs digitalizados, só com imagens, ainda não são lidos.
+criação por IA e biblioteca são camadas funcionais das próximas etapas. PDFs digitalizados, só com imagens, ainda não são lidos.
 
 ## Requisitos
 

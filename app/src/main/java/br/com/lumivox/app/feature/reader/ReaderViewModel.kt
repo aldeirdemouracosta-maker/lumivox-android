@@ -5,7 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 
-class ReaderViewModel : ViewModel() {
+open class ReaderViewModel(private val maxLength: Int = MAX_LENGTH) : ViewModel() {
+
+    val cutMessage: String =
+        "O texto passou do limite de ${maxLength / 1_000} mil caracteres e foi cortado."
 
     // Estado do Compose, e não StateFlow, para o cursor não pular durante a digitação.
     var text by mutableStateOf("")
@@ -18,9 +21,9 @@ class ReaderViewModel : ViewModel() {
 
     /** Retorna false quando o texto passou do limite e foi cortado. */
     fun updateText(value: String): Boolean {
-        text = value.take(MAX_LENGTH)
+        text = value.take(maxLength)
         if (text.isNotEmpty()) clearedText = null
-        return value.length <= MAX_LENGTH
+        return value.length <= maxLength
     }
 
     /** Acrescenta ao fim do texto uma fala ditada ou um conteúdo colado. */
