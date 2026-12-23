@@ -75,7 +75,7 @@ class HomeViewModel : ViewModel() {
     fun selectFeature(feature: FeatureAction): String {
         val message = when (feature) {
             FeatureAction.LISTEN_TEXT -> "Ouvir texto aberto. Digite, cole ou dite um texto."
-            FeatureAction.READ_PDF -> "Leitor de PDF selecionado. Escolha um documento para iniciar a leitura."
+            FeatureAction.READ_PDF -> "Ler PDF aberto. Toque em escolher PDF ou diga escolher PDF."
             FeatureAction.DESCRIBE_IMAGE -> "Descrição de imagem selecionada. Escolha uma foto ou abra a câmera."
             FeatureAction.CREATE_ACTIVITY -> "Criador de atividades selecionado. Informe o tema da atividade."
             FeatureAction.BRAILLE -> "Recurso Braille selecionado."
@@ -164,6 +164,10 @@ class HomeViewModel : ViewModel() {
     }
 
     private companion object {
-        val availableTools = setOf(FeatureAction.LISTEN_TEXT, FeatureAction.SPOKEN_CALCULATOR)
+        val availableTools = setOf(
+            FeatureAction.LISTEN_TEXT,
+            FeatureAction.READ_PDF,
+            FeatureAction.SPOKEN_CALCULATOR
+        )
     }
 }

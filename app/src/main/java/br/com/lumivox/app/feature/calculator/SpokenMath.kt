@@ -64,6 +64,12 @@ object SpokenMath {
         return expression.toString().takeIf { operations > 0 }
     }
 
+    /** Lê um número sozinho, como "doze" ou "12". */
+    fun parseNumber(text: String): String? {
+        val reader = Reader(tokenPattern.findAll(text.lowercase()).map { it.value }.toList())
+        return reader.signedNumber()?.takeIf { reader.finished }
+    }
+
     /** "12+8" vira "12 mais 8", que o sintetizador lê corretamente. */
     fun toWords(expression: String): String = render(expression) { operator, unary ->
         when {

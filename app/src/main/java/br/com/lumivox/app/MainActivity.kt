@@ -1,6 +1,7 @@
 package br.com.lumivox.app
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -14,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import br.com.lumivox.app.core.accessibility.SpeechRecognitionController
 import br.com.lumivox.app.core.accessibility.TextToSpeechController
 import br.com.lumivox.app.feature.calculator.CalculatorFeedback
@@ -23,15 +25,22 @@ import br.com.lumivox.app.feature.calculator.CalculatorViewModel
 import br.com.lumivox.app.feature.home.FeatureAction
 import br.com.lumivox.app.feature.home.HomeViewModel
 import br.com.lumivox.app.feature.home.LumivoxHomeScreen
+import br.com.lumivox.app.feature.pdf.PdfCommand
+import br.com.lumivox.app.feature.pdf.PdfEvent
+import br.com.lumivox.app.feature.pdf.PdfScreen
+import br.com.lumivox.app.feature.pdf.PdfViewModel
+import br.com.lumivox.app.feature.pdf.parsePdfCommand
 import br.com.lumivox.app.feature.reader.ReaderScreen
 import br.com.lumivox.app.feature.reader.ReaderViewModel
 import br.com.lumivox.app.ui.theme.LumivoxTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
     private val viewModel: HomeViewModel by viewModels()
     private val calculator: CalculatorViewModel by viewModels()
     private val reader: ReaderViewModel by viewModels()
+    private val pdf: PdfViewModel by viewModels()
     private lateinit var textToSpeech: TextToSpeechController
     private lateinit var speechRecognition: SpeechRecognitionController
 
@@ -44,6 +53,15 @@ class MainActivity : ComponentActivity() {
             val message = "Permissão do microfone negada. Autorize o acesso nas configurações do Android."
             viewModel.onSpeechError(message)
             textToSpeech.speak(message)
+        }
+    }
+
+    private val pdfPicker = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.showProcessing("Abrindo o PDF. Aguarde.")
+            pdf.open(uri)
         }
     }
 
@@ -60,10 +78,15 @@ class MainActivity : ComponentActivity() {
 
                 override fun onReadingChanged(reading: Boolean) {
                     reader.onReadingChanged(reading)
+                    pdf.onReadingChanged(reading)
                 }
 
                 override fun onReadingFinished() {
-                    viewModel.showMessage("Leitura concluída.")
+                    if (viewModel.uiState.value.openTool == FeatureAction.READ_PDF) {
+                        pdf.continueReading()
+                    } else {
+                        viewModel.showMessage("Leitura concluída.")
+                    }
                 }
             }
         )
@@ -92,6 +115,10 @@ class MainActivity : ComponentActivity() {
                         handleReaderSpeech(text.trim())
                         return
                     }
+                    if (viewModel.uiState.value.openTool == FeatureAction.READ_PDF) {
+                        handlePdfSpeech(text)
+                        return
+                    }
                     if (handleCalculatorSpeech(text)) return
 
                     val feature = viewModel.resolveVoiceCommand(text)
@@ -110,6 +137,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
         )
+
+        // Sem depender da tela visível, para a leitura seguir com o celular bloqueado.
+        lifecycleScope.launch { pdf.events.collect { handlePdfEvent(it) } }
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -132,6 +162,19 @@ class MainActivity : ComponentActivity() {
                         onListenClick = ::toggleReading,
                         onPasteClick = ::pasteText,
                         onClearClick = ::clearText,
+                        onMicClick = ::requestVoiceInput,
+                        onBack = ::closeTool
+                    )
+                } else if (uiState.openTool == FeatureAction.READ_PDF) {
+                    val pdfState by pdf.uiState.collectAsStateWithLifecycle()
+
+                    PdfScreen(
+                        state = pdfState,
+                        homeState = uiState,
+                        onChooseClick = ::choosePdf,
+                        onListenClick = ::togglePdfReading,
+                        onPreviousClick = { changePdfPage(-1) },
+                        onNextClick = { changePdfPage(1) },
                         onMicClick = ::requestVoiceInput,
                         onBack = ::closeTool
                     )
@@ -192,6 +235,7 @@ class MainActivity : ComponentActivity() {
 
     private fun toggleListening() {
         // O microfone não deve captar a fala do próprio aplicativo.
+        pdf.cancelAdvance()
         textToSpeech.stop()
         speechRecognition.toggle()
     }
@@ -238,6 +282,78 @@ class MainActivity : ComponentActivity() {
             reader.text.isBlank() -> inform("Digite, cole ou dite um texto primeiro.", isError = true)
             textToSpeech.read(reader.text) -> viewModel.showMessage("Lendo o texto.")
             else -> viewModel.showError(VOICE_UNAVAILABLE)
+        }
+    }
+
+    private fun choosePdf() {
+        speechRecognition.cancel()
+        pdf.cancelAdvance()
+        textToSpeech.stop()
+        try {
+            pdfPicker.launch(arrayOf("application/pdf"))
+        } catch (error: ActivityNotFoundException) {
+            inform("Este aparelho não tem um seletor de arquivos.", isError = true)
+        }
+    }
+
+    private fun togglePdfReading() {
+        speechRecognition.cancel()
+        val state = pdf.uiState.value
+        when {
+            state.isActive -> {
+                pdf.cancelAdvance()
+                textToSpeech.stop()
+                viewModel.showMessage("Leitura parada.")
+            }
+            state.isLoading -> viewModel.showProcessing("Abrindo o PDF. Aguarde.")
+            state.name == null -> inform("Escolha um PDF primeiro.", isError = true)
+            state.text.isBlank() -> pdf.continueReading()
+            else -> readPdfPage(state.text)
+        }
+    }
+
+    /** Se já estava lendo, continua a leitura na nova página. */
+    private fun changePdfPage(step: Int) {
+        speechRecognition.cancel()
+        val state = pdf.uiState.value
+        val wasReading = state.isActive
+        textToSpeech.stop()
+        pdf.goTo(state.pageIndex + step, read = wasReading)
+    }
+
+    private fun readPdfPage(text: String) {
+        if (textToSpeech.read(text)) {
+            viewModel.showMessage("Lendo a página ${pdf.uiState.value.pageIndex + 1}.")
+        } else {
+            pdf.cancelAdvance()
+            viewModel.showError(VOICE_UNAVAILABLE)
+        }
+    }
+
+    private fun handlePdfEvent(event: PdfEvent) {
+        val open = viewModel.uiState.value.openTool == FeatureAction.READ_PDF
+        when (event) {
+            is PdfEvent.Announce -> if (open) inform(event.message, event.isError)
+            // Ignora a página se a leitura foi parada enquanto ela carregava.
+            is PdfEvent.ReadPage ->
+                if (open && pdf.uiState.value.isAdvancing) readPdfPage(event.text)
+        }
+    }
+
+    private fun handlePdfSpeech(spoken: String) {
+        if (spoken.isBlank()) return
+        val page = pdf.uiState.value.pageIndex
+        when (val command = parsePdfCommand(spoken)) {
+            PdfCommand.Listen -> togglePdfReading()
+            PdfCommand.Next -> pdf.goTo(page + 1, read = true)
+            PdfCommand.Previous -> pdf.goTo(page - 1, read = true)
+            PdfCommand.Choose -> choosePdf()
+            PdfCommand.Close -> closeTool()
+            is PdfCommand.GoTo -> pdf.goTo(command.page - 1, read = true)
+            null -> inform(
+                "Não entendi. Diga ouvir, próxima, anterior ou o número da página.",
+                isError = true
+            )
         }
     }
 
@@ -334,6 +450,7 @@ class MainActivity : ComponentActivity() {
 
     private fun closeTool() {
         speechRecognition.cancel()
+        pdf.cancelAdvance()
         textToSpeech.stop()
         val message = viewModel.closeTool()
         if (viewModel.uiState.value.autoRead) textToSpeech.speak(message)
