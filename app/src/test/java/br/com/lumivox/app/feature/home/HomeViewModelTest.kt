@@ -73,7 +73,8 @@ class HomeViewModelTest {
             FeatureAction.LISTEN_TEXT,
             FeatureAction.READ_PDF,
             FeatureAction.BRAILLE,
-            FeatureAction.SPOKEN_CALCULATOR
+            FeatureAction.SPOKEN_CALCULATOR,
+            FeatureAction.LIBRARY
         ).forEach { tool ->
             viewModel.selectFeature(tool)
             assertEquals(tool, viewModel.uiState.value.openTool)
@@ -82,7 +83,7 @@ class HomeViewModelTest {
             assertEquals(null, viewModel.uiState.value.openTool)
         }
 
-        viewModel.selectFeature(FeatureAction.LIBRARY)
+        viewModel.selectFeature(FeatureAction.HELP)
         assertEquals(null, viewModel.uiState.value.openTool)
     }
 

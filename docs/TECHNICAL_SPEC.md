@@ -77,10 +77,13 @@ Serviços Android usados:
 - animações contínuas do conceito visual foram removidas da primeira versão para
   reduzir distração e enjoo por movimento.
 
+A biblioteca grava um arquivo por texto na pasta privada do app, fora do backup
+automático do Android. Desinstalar o app apaga os textos.
+
 ## 6. Limites desta entrega inicial
 
-O reconhecimento, a síntese de voz, "Ouvir texto", "Ler PDF", "Braille" e a calculadora falada estão implementados. Os cartões
-de imagem, atividades e biblioteca têm estado, retorno textual e retorno
+O reconhecimento, a síntese de voz, "Ouvir texto", "Ler PDF", "Braille", "Biblioteca" e a calculadora falada estão implementados. Os cartões
+de imagem e atividades têm estado, retorno textual e retorno
 falado, mas suas ferramentas internas serão implementadas como features independentes
 nas próximas etapas. Chamadas de IA deverão usar um serviço intermediário protegido;
 nenhuma chave privada deve ficar dentro do APK.

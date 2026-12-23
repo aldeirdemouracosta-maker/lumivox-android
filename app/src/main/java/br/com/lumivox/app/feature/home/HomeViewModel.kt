@@ -80,7 +80,7 @@ class HomeViewModel : ViewModel() {
             FeatureAction.CREATE_ACTIVITY -> "Criador de atividades selecionado. Informe o tema da atividade."
             FeatureAction.BRAILLE -> "Braille aberto. Digite, cole ou dite um texto para converter."
             FeatureAction.SPOKEN_CALCULATOR -> "Calculadora falada aberta. Digite ou fale uma conta."
-            FeatureAction.LIBRARY -> "Biblioteca acessível selecionada."
+            FeatureAction.LIBRARY -> "Biblioteca aberta."
             FeatureAction.HELP -> "Ajuda selecionada. Diga ou escolha o recurso sobre o qual deseja orientação."
         }
 
@@ -168,7 +168,8 @@ class HomeViewModel : ViewModel() {
             FeatureAction.LISTEN_TEXT,
             FeatureAction.READ_PDF,
             FeatureAction.BRAILLE,
-            FeatureAction.SPOKEN_CALCULATOR
+            FeatureAction.SPOKEN_CALCULATOR,
+            FeatureAction.LIBRARY
         )
     }
 }

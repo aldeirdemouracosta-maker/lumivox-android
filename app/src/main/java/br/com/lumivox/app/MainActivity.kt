@@ -29,6 +29,13 @@ import br.com.lumivox.app.feature.calculator.CalculatorViewModel
 import br.com.lumivox.app.feature.home.FeatureAction
 import br.com.lumivox.app.feature.home.HomeViewModel
 import br.com.lumivox.app.feature.home.LumivoxHomeScreen
+import br.com.lumivox.app.feature.library.Library
+import br.com.lumivox.app.feature.library.LibraryCommand
+import br.com.lumivox.app.feature.library.LibraryScreen
+import br.com.lumivox.app.feature.library.LibraryViewModel
+import br.com.lumivox.app.feature.library.SaveResult
+import br.com.lumivox.app.feature.library.SavedText
+import br.com.lumivox.app.feature.library.parseLibraryCommand
 import br.com.lumivox.app.feature.pdf.PdfCommand
 import br.com.lumivox.app.feature.pdf.PdfEvent
 import br.com.lumivox.app.feature.pdf.PdfScreen
@@ -46,6 +53,7 @@ class MainActivity : ComponentActivity() {
     private val reader: ReaderViewModel by viewModels()
     private val pdf: PdfViewModel by viewModels()
     private val braille: BrailleViewModel by viewModels()
+    private val library: LibraryViewModel by viewModels()
 
     /** Texto em edição na ferramenta aberta. */
     private val textTool: ReaderViewModel
@@ -90,6 +98,7 @@ class MainActivity : ComponentActivity() {
                     reader.onReadingChanged(reading)
                     pdf.onReadingChanged(reading)
                     braille.onReadingChanged(reading)
+                    library.onReadingChanged(reading)
                 }
 
                 override fun onReadingFinished() {
@@ -127,7 +136,11 @@ class MainActivity : ComponentActivity() {
                         handleReaderSpeech(text.trim())
                         return
                     }
-                    if (viewModel.uiState.value.openTool == FeatureAction.READ_PDF) {
+                    if (tool == FeatureAction.LIBRARY) {
+                        handleLibrarySpeech(text)
+                        return
+                    }
+                    if (tool == FeatureAction.READ_PDF) {
                         handlePdfSpeech(text)
                         return
                     }
@@ -174,6 +187,7 @@ class MainActivity : ComponentActivity() {
                         onListenClick = ::toggleReading,
                         onPasteClick = ::pasteText,
                         onClearClick = ::clearText,
+                        onSaveClick = ::saveText,
                         onMicClick = ::requestVoiceInput,
                         onBack = ::closeTool
                     )
@@ -190,6 +204,21 @@ class MainActivity : ComponentActivity() {
                         onPasteClick = ::pasteText,
                         onClearClick = ::clearText,
                         onCopyClick = ::copyBraille,
+                        onSaveClick = ::saveText,
+                        onMicClick = ::requestVoiceInput,
+                        onBack = ::closeTool
+                    )
+                } else if (uiState.openTool == FeatureAction.LIBRARY) {
+                    LibraryScreen(
+                        items = library.library.items,
+                        canUndoDelete = library.library.canUndoDelete,
+                        isReading = library.isReading,
+                        homeState = uiState,
+                        onOpenClick = { openSaved(it, FeatureAction.LISTEN_TEXT) },
+                        onBrailleClick = { openSaved(it, FeatureAction.BRAILLE) },
+                        onDeleteClick = ::deleteSaved,
+                        onUndoClick = ::undoDelete,
+                        onListenClick = ::toggleLibraryReading,
                         onMicClick = ::requestVoiceInput,
                         onBack = ::closeTool
                     )
@@ -291,6 +320,10 @@ class MainActivity : ComponentActivity() {
     private fun handleFeature(feature: FeatureAction) {
         speechRecognition.cancel()
         val message = viewModel.selectFeature(feature)
+        if (feature == FeatureAction.LIBRARY) {
+            inform("$message ${library.library.summary()}")
+            return
+        }
         if (viewModel.uiState.value.autoRead) textToSpeech.speak(message)
     }
 
@@ -333,6 +366,103 @@ class MainActivity : ComponentActivity() {
         getSystemService(ClipboardManager::class.java)
             ?.setPrimaryClip(ClipData.newPlainText("Braille", cells))
         inform("Braille copiado.")
+    }
+
+    private fun saveText() {
+        speechRecognition.cancel()
+        when (library.library.save(textTool.text)) {
+            SaveResult.SAVED -> inform("Texto salvo na biblioteca.")
+            SaveResult.ALREADY_SAVED -> inform("Este texto já está na biblioteca.")
+            SaveResult.EMPTY -> inform("Digite, cole ou dite um texto primeiro.", isError = true)
+            SaveResult.FULL -> inform(LIBRARY_FULL, isError = true)
+            SaveResult.FAILED -> inform(SAVE_FAILED, isError = true)
+        }
+    }
+
+    /** Retorna false quando o texto não foi aberto, para não perder o que estava em edição. */
+    private fun openSaved(item: SavedText, tool: FeatureAction, announce: Boolean = true): Boolean {
+        speechRecognition.cancel()
+        textToSpeech.stop()
+        val target = if (tool == FeatureAction.BRAILLE) braille else reader
+        val hadUnsavedText = target.text.isNotBlank() && !library.library.keeps(target.text)
+        if (hadUnsavedText) {
+            val result = library.library.save(target.text)
+            if (result != SaveResult.SAVED) {
+                inform(if (result == SaveResult.FULL) LIBRARY_FULL else SAVE_FAILED, isError = true)
+                return false
+            }
+        }
+        val complete = target.updateText(item.text)
+        library.library.forgetDeleted()
+        viewModel.selectFeature(tool)
+        val opened = "Texto aberto: ${item.title}"
+        when {
+            !complete -> inform("$opened. ${target.cutMessage}", isError = true)
+            hadUnsavedText && announce ->
+                inform("$opened. O texto que estava em edição foi salvo na biblioteca.")
+            announce -> inform(opened)
+        }
+        return true
+    }
+
+    private fun deleteSaved(item: SavedText) {
+        speechRecognition.cancel()
+        textToSpeech.stop()
+        if (library.library.delete(item)) {
+            inform("Texto apagado: ${item.title}. Para recuperar, toque em desfazer.")
+        } else {
+            inform("Não foi possível apagar o texto.", isError = true)
+        }
+    }
+
+    private fun undoDelete() {
+        speechRecognition.cancel()
+        textToSpeech.stop()
+        when {
+            !library.library.canUndoDelete -> inform("Não há nada para desfazer.")
+            library.library.undoDelete() -> inform("Texto recuperado.")
+            else -> inform(SAVE_FAILED, isError = true)
+        }
+    }
+
+    private fun toggleLibraryReading() {
+        speechRecognition.cancel()
+        when {
+            library.isReading -> {
+                textToSpeech.stop()
+                viewModel.showMessage("Leitura parada.")
+            }
+            library.library.items.isEmpty() -> inform(library.library.summary())
+            textToSpeech.read(library.library.describe()) -> viewModel.showMessage("Lendo a lista.")
+            else -> viewModel.showError(VOICE_UNAVAILABLE)
+        }
+    }
+
+    private fun handleLibrarySpeech(spoken: String) {
+        if (spoken.isBlank()) return
+        when (val command = parseLibraryCommand(spoken)) {
+            LibraryCommand.List -> toggleLibraryReading()
+            LibraryCommand.Undo -> undoDelete()
+            LibraryCommand.Close -> closeTool()
+            is LibraryCommand.Open ->
+                savedText(command.number)?.let { openSaved(it, FeatureAction.LISTEN_TEXT) }
+            is LibraryCommand.Listen -> savedText(command.number)?.let {
+                if (openSaved(it, FeatureAction.LISTEN_TEXT, announce = false)) toggleReading()
+            }
+            is LibraryCommand.Braille ->
+                savedText(command.number)?.let { openSaved(it, FeatureAction.BRAILLE) }
+            is LibraryCommand.Delete -> savedText(command.number)?.let(::deleteSaved)
+            null -> inform(
+                "Não entendi. Diga, por exemplo, ouvir lista, abrir 1 ou apagar 1.",
+                isError = true
+            )
+        }
+    }
+
+    private fun savedText(number: Int): SavedText? {
+        val item = library.library.items.getOrNull(number - 1)
+        if (item == null) inform("Não há o texto $number. ${library.library.summary()}", isError = true)
+        return item
     }
 
     private fun choosePdf() {
@@ -438,6 +568,7 @@ class MainActivity : ComponentActivity() {
             "" -> Unit
             "voltar", "fechar" -> closeTool()
             "ouvir", "ler", "ler texto" -> toggleReading()
+            "salvar", "salvar texto" -> saveText()
             "limpar", "apagar tudo" ->
                 if (textTool.text.isNotEmpty()) clearText() else inform("Não há texto para limpar.")
             "desfazer" ->
@@ -505,6 +636,7 @@ class MainActivity : ComponentActivity() {
     private fun closeTool() {
         speechRecognition.cancel()
         pdf.cancelAdvance()
+        library.library.forgetDeleted()
         textToSpeech.stop()
         val message = viewModel.closeTool()
         if (viewModel.uiState.value.autoRead) textToSpeech.speak(message)
@@ -523,6 +655,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val LIBRARY_FULL =
+            "A biblioteca está cheia, com ${Library.MAX_ITEMS} textos. Apague algum para salvar outro."
+        const val SAVE_FAILED =
+            "Não foi possível salvar o texto. Verifique o espaço livre do celular."
         const val VOICE_UNAVAILABLE =
             "Voz em português indisponível. Instale-a nas configurações de texto para fala do Android e reinicie o LUMIVOX."
     }
