@@ -2,6 +2,7 @@ package br.com.lumivox.app
 
 import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -18,6 +19,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import br.com.lumivox.app.core.accessibility.SpeechRecognitionController
 import br.com.lumivox.app.core.accessibility.TextToSpeechController
+import br.com.lumivox.app.feature.braille.BrailleScreen
+import br.com.lumivox.app.feature.braille.BrailleTranslator
+import br.com.lumivox.app.feature.braille.BrailleViewModel
 import br.com.lumivox.app.feature.calculator.CalculatorFeedback
 import br.com.lumivox.app.feature.calculator.CalculatorKey
 import br.com.lumivox.app.feature.calculator.CalculatorScreen
@@ -41,6 +45,12 @@ class MainActivity : ComponentActivity() {
     private val calculator: CalculatorViewModel by viewModels()
     private val reader: ReaderViewModel by viewModels()
     private val pdf: PdfViewModel by viewModels()
+    private val braille: BrailleViewModel by viewModels()
+
+    /** Texto em edição na ferramenta aberta. */
+    private val textTool: ReaderViewModel
+        get() = if (viewModel.uiState.value.openTool == FeatureAction.BRAILLE) braille else reader
+
     private lateinit var textToSpeech: TextToSpeechController
     private lateinit var speechRecognition: SpeechRecognitionController
 
@@ -79,6 +89,7 @@ class MainActivity : ComponentActivity() {
                 override fun onReadingChanged(reading: Boolean) {
                     reader.onReadingChanged(reading)
                     pdf.onReadingChanged(reading)
+                    braille.onReadingChanged(reading)
                 }
 
                 override fun onReadingFinished() {
@@ -111,7 +122,8 @@ class MainActivity : ComponentActivity() {
 
                 override fun onResult(text: String) {
                     viewModel.onSpeechResult(text)
-                    if (viewModel.uiState.value.openTool == FeatureAction.LISTEN_TEXT) {
+                    val tool = viewModel.uiState.value.openTool
+                    if (tool == FeatureAction.LISTEN_TEXT || tool == FeatureAction.BRAILLE) {
                         handleReaderSpeech(text.trim())
                         return
                     }
@@ -157,11 +169,27 @@ class MainActivity : ComponentActivity() {
                         canUndoClear = reader.canUndoClear,
                         homeState = uiState,
                         onTextChange = { value ->
-                            if (!reader.updateText(value)) inform(TEXT_CUT, isError = true)
+                            if (!reader.updateText(value)) inform(reader.cutMessage, isError = true)
                         },
                         onListenClick = ::toggleReading,
                         onPasteClick = ::pasteText,
                         onClearClick = ::clearText,
+                        onMicClick = ::requestVoiceInput,
+                        onBack = ::closeTool
+                    )
+                } else if (uiState.openTool == FeatureAction.BRAILLE) {
+                    BrailleScreen(
+                        text = braille.text,
+                        isReading = braille.isReading,
+                        canUndoClear = braille.canUndoClear,
+                        homeState = uiState,
+                        onTextChange = { value ->
+                            if (!braille.updateText(value)) inform(braille.cutMessage, isError = true)
+                        },
+                        onListenClick = ::toggleReading,
+                        onPasteClick = ::pasteText,
+                        onClearClick = ::clearText,
+                        onCopyClick = ::copyBraille,
                         onMicClick = ::requestVoiceInput,
                         onBack = ::closeTool
                     )
@@ -275,14 +303,36 @@ class MainActivity : ComponentActivity() {
     private fun toggleReading() {
         speechRecognition.cancel()
         when {
-            reader.isReading -> {
+            textTool.isReading -> {
                 textToSpeech.stop()
                 viewModel.showMessage("Leitura parada.")
             }
-            reader.text.isBlank() -> inform("Digite, cole ou dite um texto primeiro.", isError = true)
-            textToSpeech.read(reader.text) -> viewModel.showMessage("Lendo o texto.")
+            textTool.text.isBlank() -> inform("Digite, cole ou dite um texto primeiro.", isError = true)
+            textToSpeech.read(textToRead()) -> viewModel.showMessage(
+                if (textTool === braille) "Lendo os pontos." else "Lendo o texto."
+            )
             else -> viewModel.showError(VOICE_UNAVAILABLE)
         }
+    }
+
+    private fun textToRead(): String = if (textTool === braille) {
+        BrailleTranslator.translate(braille.text).describe().ifEmpty {
+            "Nenhum caractere deste texto pode ser convertido."
+        }
+    } else {
+        reader.text
+    }
+
+    private fun copyBraille() {
+        speechRecognition.cancel()
+        val cells = BrailleTranslator.translate(braille.text).cells
+        if (cells.isBlank()) {
+            inform("Não há Braille para copiar.", isError = true)
+            return
+        }
+        getSystemService(ClipboardManager::class.java)
+            ?.setPrimaryClip(ClipData.newPlainText("Braille", cells))
+        inform("Braille copiado.")
     }
 
     private fun choosePdf() {
@@ -367,31 +417,35 @@ class MainActivity : ComponentActivity() {
             ?.toString()
         when {
             copied.isNullOrBlank() -> inform("Não há texto copiado para colar.", isError = true)
-            reader.append(copied, separator = "\n") -> inform("Texto colado.")
-            else -> inform(TEXT_CUT, isError = true)
+            textTool.append(copied, separator = "\n") -> inform("Texto colado.")
+            else -> inform(textTool.cutMessage, isError = true)
         }
     }
 
     private fun clearText() {
         speechRecognition.cancel()
         textToSpeech.stop()
-        inform(reader.clearOrUndo())
+        inform(textTool.clearOrUndo())
     }
 
-    /** Em "Ouvir texto", só frases exatas são comandos; o resto entra no texto. */
+    /** Em "Ouvir texto" e "Braille", só frases exatas são comandos; o resto entra no texto. */
     private fun handleReaderSpeech(spoken: String) {
+        if (textTool === braille && spoken.lowercase() == "copiar") {
+            copyBraille()
+            return
+        }
         when (spoken.lowercase()) {
             "" -> Unit
             "voltar", "fechar" -> closeTool()
             "ouvir", "ler", "ler texto" -> toggleReading()
             "limpar", "apagar tudo" ->
-                if (reader.text.isNotEmpty()) clearText() else inform("Não há texto para limpar.")
+                if (textTool.text.isNotEmpty()) clearText() else inform("Não há texto para limpar.")
             "desfazer" ->
-                if (reader.canUndoClear) clearText() else inform("Não há nada para desfazer.")
-            else -> if (reader.append(spoken)) {
+                if (textTool.canUndoClear) clearText() else inform("Não há nada para desfazer.")
+            else -> if (textTool.append(spoken)) {
                 inform("Texto adicionado: $spoken")
             } else {
-                inform(TEXT_CUT, isError = true)
+                inform(textTool.cutMessage, isError = true)
             }
         }
     }
@@ -469,7 +523,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
-        const val TEXT_CUT = "O texto passou do limite de 50 mil caracteres e foi cortado."
         const val VOICE_UNAVAILABLE =
             "Voz em português indisponível. Instale-a nas configurações de texto para fala do Android e reinicie o LUMIVOX."
     }
