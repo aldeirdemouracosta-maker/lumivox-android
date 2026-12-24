@@ -76,7 +76,9 @@ class HomeViewModel : ViewModel() {
         val message = when (feature) {
             FeatureAction.LISTEN_TEXT -> "Ouvir texto aberto. Digite, cole ou dite um texto."
             FeatureAction.READ_PDF -> "Ler PDF aberto. Toque em escolher PDF ou diga escolher PDF."
-            FeatureAction.DESCRIBE_IMAGE, FeatureAction.CREATE_ACTIVITY ->
+            FeatureAction.DESCRIBE_IMAGE ->
+                "Descrever imagem aberto. Tire uma foto ou escolha uma da galeria."
+            FeatureAction.CREATE_ACTIVITY ->
                 "${feature.title} ainda não está disponível. Virá em uma próxima versão."
             FeatureAction.BRAILLE -> "Braille aberto. Digite, cole ou dite um texto para converter."
             FeatureAction.SPOKEN_CALCULATOR -> "Calculadora falada aberta. Digite ou fale uma conta."
@@ -167,6 +169,7 @@ class HomeViewModel : ViewModel() {
         val availableTools = setOf(
             FeatureAction.LISTEN_TEXT,
             FeatureAction.READ_PDF,
+            FeatureAction.DESCRIBE_IMAGE,
             FeatureAction.BRAILLE,
             FeatureAction.SPOKEN_CALCULATOR,
             FeatureAction.LIBRARY,

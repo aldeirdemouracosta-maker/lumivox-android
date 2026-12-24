@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,17 +39,27 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+data class LibraryActions(
+    val open: (SavedText) -> Unit,
+    val braille: (SavedText) -> Unit,
+    val delete: (SavedText) -> Unit,
+    val undo: () -> Unit,
+    val listen: () -> Unit,
+    val insert: () -> Unit,
+    val askClear: () -> Unit,
+    val clear: () -> Unit,
+    val cancelClear: () -> Unit
+)
+
 @Composable
 fun LibraryScreen(
     items: List<SavedText>,
     canUndoDelete: Boolean,
     isReading: Boolean,
+    isImporting: Boolean,
+    isConfirmingClear: Boolean,
     homeState: HomeUiState,
-    onOpenClick: (SavedText) -> Unit,
-    onBrailleClick: (SavedText) -> Unit,
-    onDeleteClick: (SavedText) -> Unit,
-    onUndoClick: () -> Unit,
-    onListenClick: () -> Unit,
+    actions: LibraryActions,
     onMicClick: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -73,9 +84,7 @@ fun LibraryScreen(
                             .fillMaxHeight()
                     ) {
                         ToolTopBar("BIBLIOTECA", onBack)
-                        SavedTexts(
-                            items, onOpenClick, onBrailleClick, onDeleteClick, Modifier.weight(1f)
-                        )
+                        SavedTexts(items, actions, Modifier.weight(1f))
                     }
                     Column(
                         modifier = Modifier
@@ -84,37 +93,49 @@ fun LibraryScreen(
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Controls(canUndoDelete, isReading, onUndoClick, onListenClick)
+                        Controls(items, canUndoDelete, isReading, isImporting, actions)
                         VoiceRow(homeState, onMicClick)
                     }
                 }
             } else {
                 Column(screen) {
                     ToolTopBar("BIBLIOTECA", onBack)
-                    SavedTexts(
-                        items, onOpenClick, onBrailleClick, onDeleteClick, Modifier.weight(1f)
-                    )
+                    SavedTexts(items, actions, Modifier.weight(1f))
                     Spacer(Modifier.size(8.dp))
-                    Controls(canUndoDelete, isReading, onUndoClick, onListenClick)
+                    Controls(items, canUndoDelete, isReading, isImporting, actions)
                     VoiceRow(homeState, onMicClick)
                 }
             }
         }
+    }
+
+    if (isConfirmingClear) {
+        AlertDialog(
+            onDismissRequest = actions.cancelClear,
+            title = { Text("Limpar a biblioteca?") },
+            text = {
+                Text(
+                    clearQuestion(items.size),
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                )
+            },
+            confirmButton = { ToolButton("APAGAR TUDO", actions.clear) },
+            dismissButton = { ToolButton("CANCELAR", actions.cancelClear) }
+        )
     }
 }
 
 @Composable
 private fun SavedTexts(
     items: List<SavedText>,
-    onOpenClick: (SavedText) -> Unit,
-    onBrailleClick: (SavedText) -> Unit,
-    onDeleteClick: (SavedText) -> Unit,
+    actions: LibraryActions,
     modifier: Modifier
 ) {
     if (items.isEmpty()) {
         Text(
-            text = "Nenhum texto salvo ainda.\n\nAbra Ouvir texto ou Braille, escreva um texto " +
-                "e toque em SALVAR. Ele aparece aqui.",
+            text = "A biblioteca está vazia.\n\nToque em INSERIR para guardar aqui PDFs, fotos e " +
+                "outros arquivos do celular. Os textos e as descrições de fotos que você salvar " +
+                "também aparecem aqui.",
             style = MaterialTheme.typography.bodyLarge,
             modifier = modifier
                 .fillMaxWidth()
@@ -130,9 +151,9 @@ private fun SavedTexts(
             SavedTextCard(
                 number = index + 1,
                 item = item,
-                onOpenClick = { onOpenClick(item) },
-                onBrailleClick = { onBrailleClick(item) },
-                onDeleteClick = { onDeleteClick(item) }
+                onOpenClick = { actions.open(item) },
+                onBrailleClick = { actions.braille(item) },
+                onDeleteClick = { actions.delete(item) }
             )
         }
     }
@@ -146,6 +167,8 @@ private fun SavedTextCard(
     onBrailleClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
+    val kind = item.kind
+    val name = "${kind.label.replaceFirstChar { if (kind == SavedKind.PDF) it else it.lowercaseChar() }} $number"
     val date = remember(item.id) {
         SimpleDateFormat("d 'de' MMMM 'de' yyyy, HH:mm", Locale.forLanguageTag("pt-BR"))
             .format(Date(item.id))
@@ -161,28 +184,37 @@ private fun SavedTextCard(
         Column(Modifier.padding(12.dp)) {
             Column(Modifier.semantics(mergeDescendants = true) {}) {
                 Text("$number. ${item.title}", style = MaterialTheme.typography.titleMedium)
-                Text("Salvo em $date", style = MaterialTheme.typography.bodyMedium)
+                Text(if (kind == SavedKind.TEXT) "Salvo em $date" else "${kind.label}. Inserido em $date", style = MaterialTheme.typography.bodyMedium)
             }
             Spacer(Modifier.size(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // O TalkBack precisa dizer de qual texto é cada botão.
                 ToolButton(
-                    "ABRIR", onOpenClick,
+                    if (kind == SavedKind.PHOTO) "DESCREVER" else "ABRIR", onOpenClick,
                     Modifier
                         .weight(1f)
-                        .semantics { contentDescription = "Abrir texto $number em ouvir texto" }
+                        .semantics {
+                            contentDescription = when (kind) {
+                                SavedKind.TEXT -> "Abrir $name em ouvir texto"
+                                SavedKind.PDF -> "Abrir $name em ler PDF"
+                                SavedKind.PHOTO -> "Descrever $name"
+                                SavedKind.FILE -> "Abrir $name em outro aplicativo"
+                            }
+                        }
                 )
-                ToolButton(
-                    "BRAILLE", onBrailleClick,
-                    Modifier
-                        .weight(1f)
-                        .semantics { contentDescription = "Abrir texto $number em Braille" }
-                )
+                if (kind == SavedKind.TEXT) {
+                    ToolButton(
+                        "BRAILLE", onBrailleClick,
+                        Modifier
+                            .weight(1f)
+                            .semantics { contentDescription = "Abrir $name em Braille" }
+                    )
+                }
                 ToolButton(
                     "APAGAR", onDeleteClick,
                     Modifier
                         .weight(1f)
-                        .semantics { contentDescription = "Apagar texto $number" }
+                        .semantics { contentDescription = "Apagar $name" }
                 )
             }
         }
@@ -191,15 +223,22 @@ private fun SavedTextCard(
 
 @Composable
 private fun Controls(
+    items: List<SavedText>,
     canUndoDelete: Boolean,
     isReading: Boolean,
-    onUndoClick: () -> Unit,
-    onListenClick: () -> Unit
+    isImporting: Boolean,
+    actions: LibraryActions
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (canUndoDelete) {
-            ToolButton("DESFAZER APAGAR", onUndoClick, Modifier.fillMaxWidth())
+            ToolButton("DESFAZER APAGAR", actions.undo, Modifier.fillMaxWidth())
         }
-        ListenButton(isReading, onListenClick, label = "OUVIR LISTA")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ToolButton(
+                if (isImporting) "INSERINDO…" else "INSERIR", actions.insert, Modifier.weight(1f)
+            )
+            if (items.isNotEmpty()) ToolButton("LIMPAR", actions.askClear, Modifier.weight(1f))
+        }
+        ListenButton(isReading, actions.listen, label = "OUVIR LISTA")
     }
 }
