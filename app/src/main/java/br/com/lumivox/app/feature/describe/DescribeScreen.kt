@@ -48,6 +48,7 @@ data class DescribeActions(
 fun DescribeScreen(
     photo: Photo?,
     description: String,
+    error: String?,
     isWorking: Boolean,
     isReading: Boolean,
     hasKey: Boolean,
@@ -77,7 +78,7 @@ fun DescribeScreen(
                             .fillMaxHeight()
                     ) {
                         ToolTopBar("DESCREVER IMAGEM", onBack)
-                        Result(photo, description, isWorking, Modifier.weight(1f))
+                        Result(photo, description, error, isWorking, Modifier.weight(1f))
                     }
                     Column(
                         modifier = Modifier
@@ -93,7 +94,7 @@ fun DescribeScreen(
             } else {
                 Column(screen) {
                     ToolTopBar("DESCREVER IMAGEM", onBack)
-                    Result(photo, description, isWorking, Modifier.weight(1f))
+                    Result(photo, description, error, isWorking, Modifier.weight(1f))
                     Spacer(Modifier.size(8.dp))
                     Controls(photo, description, isWorking, isReading, hasKey, actions)
                     VoiceRow(homeState, onMicClick)
@@ -104,7 +105,13 @@ fun DescribeScreen(
 }
 
 @Composable
-private fun Result(photo: Photo?, description: String, isWorking: Boolean, modifier: Modifier) {
+private fun Result(
+    photo: Photo?,
+    description: String,
+    error: String?,
+    isWorking: Boolean,
+    modifier: Modifier
+) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -132,6 +139,7 @@ private fun Result(photo: Photo?, description: String, isWorking: Boolean, modif
             Text(
                 text = when {
                     isWorking -> "Descrevendo a foto. Aguarde."
+                    error != null -> error
                     description.isNotEmpty() -> description
                     photo != null -> "Esta foto ainda não foi descrita. Toque em descrever."
                     else -> "Tire uma foto ou escolha uma da galeria para ouvir a descrição."

@@ -303,6 +303,7 @@ class MainActivity : ComponentActivity() {
                     DescribeScreen(
                         photo = describer.photo,
                         description = describer.description,
+                        error = describer.error,
                         isWorking = describer.isWorking,
                         isReading = describer.isReading,
                         hasKey = describer.hasKey,

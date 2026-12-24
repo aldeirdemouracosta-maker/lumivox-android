@@ -31,6 +31,9 @@ class DescribeViewModel(application: Application) : AndroidViewModel(application
         private set
     var description by mutableStateOf("")
         private set
+    /** O último erro completo, porque o aviso no rodapé corta os textos longos. */
+    var error by mutableStateOf<String?>(null)
+        private set
     var isWorking by mutableStateOf(false)
         private set
     var isReading by mutableStateOf(false)
@@ -56,11 +59,9 @@ class DescribeViewModel(application: Application) : AndroidViewModel(application
             withContext(Dispatchers.IO) { loadPhoto(getApplication<Application>(), uri) }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (error: Throwable) {
+        } catch (failure: Throwable) {
             // Um arquivo estragado pode causar várias falhas, até falta de memória.
-            _events.trySend(
-                DescribeEvent.Failed("Não consegui abrir esta foto. O arquivo pode estar danificado.")
-            )
+            fail("Não consegui abrir esta foto. O arquivo pode estar danificado.")
             return@work
         }
         onLoaded()
@@ -122,13 +123,19 @@ class DescribeViewModel(application: Application) : AndroidViewModel(application
                 description = result.text
                 _events.trySend(DescribeEvent.Ready)
             }
-            is DescribeResult.Failure -> _events.trySend(DescribeEvent.Failed(result.message))
+            is DescribeResult.Failure -> fail(result.message)
         }
+    }
+
+    private fun fail(message: String) {
+        error = message
+        _events.trySend(DescribeEvent.Failed(message))
     }
 
     private fun work(block: suspend () -> Unit) {
         job?.cancel()
         isWorking = true
+        error = null
         _events.trySend(DescribeEvent.Working)
         job = viewModelScope.launch {
             block()
