@@ -3,6 +3,7 @@ package br.com.lumivox.app.feature.home
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -105,6 +106,8 @@ fun LumivoxHomeScreen(
     onHighContrastChange: (Boolean) -> Unit,
     onLargeTextChange: (Boolean) -> Unit,
     onAutoReadChange: (Boolean) -> Unit,
+    hasGeminiKey: Boolean,
+    onGeminiKeyClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -165,7 +168,12 @@ fun LumivoxHomeScreen(
             onDismiss = { showSettings = false },
             onHighContrastChange = onHighContrastChange,
             onLargeTextChange = onLargeTextChange,
-            onAutoReadChange = onAutoReadChange
+            onAutoReadChange = onAutoReadChange,
+            hasGeminiKey = hasGeminiKey,
+            onGeminiKeyClick = {
+                showSettings = false
+                onGeminiKeyClick()
+            }
         )
     }
 }
@@ -645,7 +653,9 @@ private fun AccessibilitySettingsSheet(
     onDismiss: () -> Unit,
     onHighContrastChange: (Boolean) -> Unit,
     onLargeTextChange: (Boolean) -> Unit,
-    onAutoReadChange: (Boolean) -> Unit
+    onAutoReadChange: (Boolean) -> Unit,
+    hasGeminiKey: Boolean,
+    onGeminiKeyClick: () -> Unit
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -684,6 +694,24 @@ private fun AccessibilitySettingsSheet(
                 checked = uiState.autoRead,
                 onCheckedChange = onAutoReadChange
             )
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button, onClick = onGeminiKeyClick)
+                    .padding(vertical = 10.dp)
+            ) {
+                Text("Chave do Gemini", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (hasGeminiKey) {
+                        "Guardada. Toque para trocar ou apagar."
+                    } else {
+                        "Necessária para descrever imagens. Toque para colocar."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 3.dp)
+                )
+            }
         }
     }
 }

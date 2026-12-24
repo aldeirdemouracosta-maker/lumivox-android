@@ -4,19 +4,23 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import br.com.lumivox.app.core.accessibility.SpeechRecognitionController
@@ -28,6 +32,13 @@ import br.com.lumivox.app.feature.calculator.CalculatorFeedback
 import br.com.lumivox.app.feature.calculator.CalculatorKey
 import br.com.lumivox.app.feature.calculator.CalculatorScreen
 import br.com.lumivox.app.feature.calculator.CalculatorViewModel
+import br.com.lumivox.app.feature.describe.ApiKeyDialog
+import br.com.lumivox.app.feature.describe.DescribeActions
+import br.com.lumivox.app.feature.describe.DescribeCommand
+import br.com.lumivox.app.feature.describe.DescribeEvent
+import br.com.lumivox.app.feature.describe.DescribeScreen
+import br.com.lumivox.app.feature.describe.DescribeViewModel
+import br.com.lumivox.app.feature.describe.parseDescribeCommand
 import br.com.lumivox.app.feature.help.HelpCommand
 import br.com.lumivox.app.feature.help.HelpScreen
 import br.com.lumivox.app.feature.help.HelpTopic
@@ -38,11 +49,15 @@ import br.com.lumivox.app.feature.home.FeatureAction
 import br.com.lumivox.app.feature.home.HomeViewModel
 import br.com.lumivox.app.feature.home.LumivoxHomeScreen
 import br.com.lumivox.app.feature.library.Library
+import br.com.lumivox.app.feature.library.LibraryActions
 import br.com.lumivox.app.feature.library.LibraryCommand
 import br.com.lumivox.app.feature.library.LibraryScreen
 import br.com.lumivox.app.feature.library.LibraryViewModel
 import br.com.lumivox.app.feature.library.SaveResult
+import br.com.lumivox.app.feature.library.SavedKind
 import br.com.lumivox.app.feature.library.SavedText
+import br.com.lumivox.app.feature.library.clearQuestion
+import br.com.lumivox.app.feature.library.importMessage
 import br.com.lumivox.app.feature.library.parseLibraryCommand
 import br.com.lumivox.app.feature.pdf.PdfCommand
 import br.com.lumivox.app.feature.pdf.PdfEvent
@@ -52,6 +67,7 @@ import br.com.lumivox.app.feature.pdf.parsePdfCommand
 import br.com.lumivox.app.feature.reader.ReaderScreen
 import br.com.lumivox.app.feature.reader.ReaderViewModel
 import br.com.lumivox.app.ui.theme.LumivoxTheme
+import java.io.File
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -63,6 +79,7 @@ class MainActivity : ComponentActivity() {
     private val braille: BrailleViewModel by viewModels()
     private val library: LibraryViewModel by viewModels()
     private val help: HelpViewModel by viewModels()
+    private val describer: DescribeViewModel by viewModels()
 
     /** Texto em edição na ferramenta aberta. */
     private val textTool: ReaderViewModel
@@ -92,6 +109,28 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val filePicker = registerForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            inform("Copiando para a biblioteca. Aguarde.")
+            library.importFiles(uris)
+        }
+    }
+
+    private val photoPicker = registerForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri -> if (uri != null) openPhoto(uri) }
+
+    private val camera = registerForActivityResult(
+        ActivityResultContracts.TakePicture()
+    ) { taken ->
+        // Depois de lida, a foto da câmera não fica guardada.
+        if (taken) openPhoto(Uri.fromFile(cameraFile)) { cameraFile.delete() }
+    }
+
+    private val cameraFile: File get() = File(cacheDir, "fotos/foto.jpg")
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // O app é sempre escuro, então o relógio e a bateria precisam ser claros.
@@ -111,6 +150,7 @@ class MainActivity : ComponentActivity() {
                     braille.onReadingChanged(reading)
                     library.onReadingChanged(reading)
                     help.onReadingChanged(reading)
+                    describer.onReadingChanged(reading)
                 }
 
                 override fun onReadingFinished() {
@@ -152,6 +192,10 @@ class MainActivity : ComponentActivity() {
                         handleLibrarySpeech(text)
                         return
                     }
+                    if (tool == FeatureAction.DESCRIBE_IMAGE) {
+                        handleDescribeSpeech(text)
+                        return
+                    }
                     if (tool == FeatureAction.HELP) {
                         handleHelpSpeech(text)
                         return
@@ -181,6 +225,12 @@ class MainActivity : ComponentActivity() {
 
         // Sem depender da tela visível, para a leitura seguir com o celular bloqueado.
         lifecycleScope.launch { pdf.events.collect { handlePdfEvent(it) } }
+        lifecycleScope.launch { describer.events.collect { handleDescribeEvent(it) } }
+        lifecycleScope.launch {
+            library.imports.collect { results ->
+                inform(importMessage(results), isError = results.none { it == SaveResult.SAVED })
+            }
+        }
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -229,12 +279,42 @@ class MainActivity : ComponentActivity() {
                         items = library.library.items,
                         canUndoDelete = library.library.canUndoDelete,
                         isReading = library.isReading,
+                        isImporting = library.isImporting,
+                        isConfirmingClear = library.isConfirmingClear,
                         homeState = uiState,
-                        onOpenClick = { openSaved(it, FeatureAction.LISTEN_TEXT) },
-                        onBrailleClick = { openSaved(it, FeatureAction.BRAILLE) },
-                        onDeleteClick = ::deleteSaved,
-                        onUndoClick = ::undoDelete,
-                        onListenClick = ::toggleLibraryReading,
+                        actions = LibraryActions(
+                            open = ::openItem,
+                            braille = { openSaved(it, FeatureAction.BRAILLE) },
+                            delete = ::deleteSaved,
+                            undo = ::undoDelete,
+                            listen = ::toggleLibraryReading,
+                            insert = ::insertFiles,
+                            askClear = ::askClearLibrary,
+                            clear = ::clearLibrary,
+                            cancelClear = {
+                                library.confirmClear(false)
+                                inform("Nada foi apagado.")
+                            }
+                        ),
+                        onMicClick = ::requestVoiceInput,
+                        onBack = ::closeTool
+                    )
+                } else if (uiState.openTool == FeatureAction.DESCRIBE_IMAGE) {
+                    DescribeScreen(
+                        photo = describer.photo,
+                        description = describer.description,
+                        isWorking = describer.isWorking,
+                        isReading = describer.isReading,
+                        hasKey = describer.hasKey,
+                        homeState = uiState,
+                        actions = DescribeActions(
+                            takePhoto = ::takePhoto,
+                            choosePhoto = ::choosePhoto,
+                            describe = ::describePhoto,
+                            listen = ::toggleDescriptionReading,
+                            save = ::saveDescription,
+                            editKey = ::editKey
+                        ),
                         onMicClick = ::requestVoiceInput,
                         onBack = ::closeTool
                     )
@@ -304,8 +384,21 @@ class MainActivity : ComponentActivity() {
                         speechRecognition.cancel()
                         viewModel.setAutoRead(enabled)
                         if (enabled) textToSpeech.speak("Leitura automática ativada")
-                    }
+                    },
+                    hasGeminiKey = describer.hasKey,
+                    onGeminiKeyClick = ::editKey
                 )
+
+                if (describer.isEditingKey) {
+                    ApiKeyDialog(
+                        hasKey = describer.hasKey,
+                        onGetKeyClick = ::openKeySite,
+                        onPaste = ::copiedText,
+                        onSave = ::saveKey,
+                        onDelete = ::deleteKey,
+                        onDismiss = { describer.editKey(false) }
+                    )
+                }
             }
         }
 
@@ -395,12 +488,16 @@ class MainActivity : ComponentActivity() {
 
     private fun saveText() {
         speechRecognition.cancel()
-        when (library.library.save(textTool.text)) {
-            SaveResult.SAVED -> inform("Texto salvo na biblioteca.")
+        saveToLibrary(textTool.text, "Texto salvo na biblioteca.")
+    }
+
+    private fun saveToLibrary(text: String, savedMessage: String) {
+        when (library.library.save(text)) {
+            SaveResult.SAVED -> inform(savedMessage)
             SaveResult.ALREADY_SAVED -> inform("Este texto já está na biblioteca.")
             SaveResult.EMPTY -> inform("Digite, cole ou dite um texto primeiro.", isError = true)
             SaveResult.FULL -> inform(LIBRARY_FULL, isError = true)
-            SaveResult.FAILED -> inform(SAVE_FAILED, isError = true)
+            SaveResult.FAILED, SaveResult.TOO_BIG -> inform(SAVE_FAILED, isError = true)
         }
     }
 
@@ -430,13 +527,220 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
+    /** Abre cada item na ferramenta que sabe lidar com ele. */
+    private fun openItem(item: SavedText) {
+        val file = item.file
+        if (file == null) {
+            openSaved(item, FeatureAction.LISTEN_TEXT)
+            return
+        }
+        speechRecognition.cancel()
+        textToSpeech.stop()
+        when (item.kind) {
+            SavedKind.PDF -> {
+                library.library.forgetDeleted()
+                viewModel.selectFeature(FeatureAction.READ_PDF)
+                viewModel.showProcessing("Abrindo o PDF. Aguarde.")
+                pdf.open(Uri.fromFile(file))
+            }
+            SavedKind.PHOTO -> {
+                library.library.forgetDeleted()
+                openPhoto(Uri.fromFile(file))
+            }
+            else -> openInOtherApp(file)
+        }
+    }
+
+    private fun openInOtherApp(file: File) {
+        val uri = FileProvider.getUriForFile(this, "$packageName.arquivos", file)
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, contentResolver.getType(uri))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            startActivity(intent)
+        } catch (error: ActivityNotFoundException) {
+            inform("Nenhum aplicativo deste celular abre este tipo de arquivo.", isError = true)
+        }
+    }
+
+    private fun insertFiles() {
+        speechRecognition.cancel()
+        textToSpeech.stop()
+        if (library.isImporting) {
+            inform("Ainda estou copiando os arquivos. Aguarde.")
+            return
+        }
+        launchOrWarn("Este aparelho não tem um seletor de arquivos.") {
+            filePicker.launch(arrayOf("*/*"))
+        }
+    }
+
+    private fun askClearLibrary() {
+        speechRecognition.cancel()
+        textToSpeech.stop()
+        val count = library.library.items.size
+        if (count == 0) {
+            inform("A biblioteca já está vazia.")
+            return
+        }
+        library.confirmClear(true)
+        inform("Limpar a biblioteca? ${clearQuestion(count)}")
+    }
+
+    private fun clearLibrary() {
+        library.confirmClear(false)
+        textToSpeech.stop()
+        if (library.library.clear()) {
+            inform("Biblioteca limpa. Para recuperar, toque em desfazer apagar.")
+        } else {
+            inform("Alguns itens não puderam ser apagados.", isError = true)
+        }
+    }
+
+    private fun launchOrWarn(warning: String, launch: () -> Unit) {
+        try {
+            launch()
+        } catch (error: ActivityNotFoundException) {
+            inform(warning, isError = true)
+        }
+    }
+
+    private fun takePhoto() {
+        speechRecognition.cancel()
+        textToSpeech.stop()
+        val folder = cameraFile.parentFile
+        if (folder == null || !(folder.isDirectory || folder.mkdirs())) {
+            inform("Não há espaço para tirar a foto.", isError = true)
+            return
+        }
+        launchOrWarn("Este aparelho não tem um aplicativo de câmera.") {
+            camera.launch(FileProvider.getUriForFile(this, "$packageName.arquivos", cameraFile))
+        }
+    }
+
+    private fun choosePhoto() {
+        speechRecognition.cancel()
+        textToSpeech.stop()
+        launchOrWarn("Este aparelho não tem um seletor de fotos.") {
+            photoPicker.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            )
+        }
+    }
+
+    private fun openPhoto(uri: Uri, onLoaded: () -> Unit = {}) {
+        // O Android pode ter encerrado o app enquanto a câmera estava aberta.
+        if (viewModel.uiState.value.openTool != FeatureAction.DESCRIBE_IMAGE) {
+            viewModel.selectFeature(FeatureAction.DESCRIBE_IMAGE)
+        }
+        describer.open(uri, onLoaded)
+    }
+
+    private fun describePhoto() {
+        speechRecognition.cancel()
+        textToSpeech.stop()
+        describer.describe()
+    }
+
+    private fun handleDescribeEvent(event: DescribeEvent) {
+        if (viewModel.uiState.value.openTool != FeatureAction.DESCRIBE_IMAGE) return
+        when (event) {
+            DescribeEvent.Working -> {
+                val message = "Descrevendo a foto. Aguarde."
+                viewModel.showProcessing(message)
+                if (viewModel.uiState.value.autoRead) textToSpeech.speak(message)
+            }
+            DescribeEvent.Ready -> {
+                viewModel.showMessage("Descrição pronta. Toque em ouvir.")
+                if (viewModel.uiState.value.autoRead) textToSpeech.read(describer.textWithWarning)
+            }
+            DescribeEvent.NeedsKey -> {
+                inform("Para descrever fotos, falta colocar a chave do Gemini.", isError = true)
+                describer.editKey(true)
+            }
+            is DescribeEvent.Failed -> inform(event.message, isError = true)
+        }
+    }
+
+    private fun toggleDescriptionReading() {
+        speechRecognition.cancel()
+        when {
+            describer.isReading -> {
+                textToSpeech.stop()
+                viewModel.showMessage("Leitura parada.")
+            }
+            describer.description.isEmpty() ->
+                inform("Tire ou escolha uma foto primeiro.", isError = true)
+            textToSpeech.read(describer.textWithWarning) ->
+                viewModel.showMessage("Lendo a descrição.")
+            else -> viewModel.showError(VOICE_UNAVAILABLE)
+        }
+    }
+
+    private fun saveDescription() {
+        speechRecognition.cancel()
+        textToSpeech.stop()
+        if (describer.description.isEmpty()) {
+            inform("Tire ou escolha uma foto primeiro.", isError = true)
+        } else {
+            saveToLibrary("Foto: ${describer.textWithWarning}", "Descrição salva na biblioteca.")
+        }
+    }
+
+    private fun handleDescribeSpeech(spoken: String) {
+        if (spoken.isBlank()) return
+        when (parseDescribeCommand(spoken)) {
+            DescribeCommand.TAKE_PHOTO -> takePhoto()
+            DescribeCommand.CHOOSE_PHOTO -> choosePhoto()
+            DescribeCommand.DESCRIBE -> describePhoto()
+            DescribeCommand.LISTEN -> toggleDescriptionReading()
+            DescribeCommand.SAVE -> saveDescription()
+            DescribeCommand.CLOSE -> closeTool()
+            null -> inform(
+                "Não entendi. Diga tirar foto, escolher foto, ouvir ou salvar.",
+                isError = true
+            )
+        }
+    }
+
+    private fun editKey() {
+        speechRecognition.cancel()
+        describer.editKey(true)
+    }
+
+    private fun openKeySite() {
+        launchOrWarn("Este aparelho não tem um navegador de internet.") {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/api-keys")))
+        }
+    }
+
+    private fun saveKey(value: String): String? {
+        val error = describer.saveKey(value)
+        if (error != null) {
+            if (viewModel.uiState.value.autoRead) textToSpeech.speak(error)
+            return error
+        }
+        val waiting = viewModel.uiState.value.openTool == FeatureAction.DESCRIBE_IMAGE &&
+            describer.photo != null && describer.description.isEmpty()
+        if (waiting) describer.describe() else inform("Chave do Gemini guardada.")
+        return null
+    }
+
+    private fun deleteKey() {
+        if (describer.deleteKey()) {
+            inform("Chave do Gemini apagada deste celular.")
+        } else {
+            inform("Não foi possível apagar a chave.", isError = true)
+        }
+    }
+
     private fun deleteSaved(item: SavedText) {
         speechRecognition.cancel()
         textToSpeech.stop()
         if (library.library.delete(item)) {
-            inform("Texto apagado: ${item.title}. Para recuperar, toque em desfazer.")
+            inform("Apagado: ${item.title}. Para recuperar, toque em desfazer.")
         } else {
-            inform("Não foi possível apagar o texto.", isError = true)
+            inform("Não foi possível apagar.", isError = true)
         }
     }
 
@@ -445,8 +749,8 @@ class MainActivity : ComponentActivity() {
         textToSpeech.stop()
         when {
             !library.library.canUndoDelete -> inform("Não há nada para desfazer.")
-            library.library.undoDelete() -> inform("Texto recuperado.")
-            else -> inform(SAVE_FAILED, isError = true)
+            library.library.undoDelete() -> inform("Recuperado. ${library.library.summary()}")
+            else -> inform("Não foi possível recuperar tudo.", isError = true)
         }
     }
 
@@ -468,14 +772,24 @@ class MainActivity : ComponentActivity() {
         when (val command = parseLibraryCommand(spoken)) {
             LibraryCommand.List -> toggleLibraryReading()
             LibraryCommand.Undo -> undoDelete()
+            LibraryCommand.Insert -> insertFiles()
+            LibraryCommand.Clear -> askClearLibrary()
             LibraryCommand.Close -> closeTool()
-            is LibraryCommand.Open ->
-                savedText(command.number)?.let { openSaved(it, FeatureAction.LISTEN_TEXT) }
+            is LibraryCommand.Open -> savedText(command.number)?.let(::openItem)
             is LibraryCommand.Listen -> savedText(command.number)?.let {
-                if (openSaved(it, FeatureAction.LISTEN_TEXT, announce = false)) toggleReading()
+                if (it.file != null) {
+                    openItem(it)
+                } else if (openSaved(it, FeatureAction.LISTEN_TEXT, announce = false)) {
+                    toggleReading()
+                }
             }
-            is LibraryCommand.Braille ->
-                savedText(command.number)?.let { openSaved(it, FeatureAction.BRAILLE) }
+            is LibraryCommand.Braille -> savedText(command.number)?.let {
+                if (it.file == null) {
+                    openSaved(it, FeatureAction.BRAILLE)
+                } else {
+                    inform("Só os textos podem ser abertos em Braille.", isError = true)
+                }
+            }
             is LibraryCommand.Delete -> savedText(command.number)?.let(::deleteSaved)
             null -> inform(
                 "Não entendi. Diga, por exemplo, ouvir lista, abrir 1 ou apagar 1.",
@@ -486,7 +800,7 @@ class MainActivity : ComponentActivity() {
 
     private fun savedText(number: Int): SavedText? {
         val item = library.library.items.getOrNull(number - 1)
-        if (item == null) inform("Não há o texto $number. ${library.library.summary()}", isError = true)
+        if (item == null) inform("Não há o item $number. ${library.library.summary()}", isError = true)
         return item
     }
 
@@ -598,14 +912,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun copiedText(): String? = getSystemService(ClipboardManager::class.java)
+        ?.primaryClip
+        ?.takeIf { it.itemCount > 0 }
+        ?.getItemAt(0)
+        ?.text
+        ?.toString()
+
     private fun pasteText() {
         speechRecognition.cancel()
-        val copied = getSystemService(ClipboardManager::class.java)
-            ?.primaryClip
-            ?.takeIf { it.itemCount > 0 }
-            ?.getItemAt(0)
-            ?.text
-            ?.toString()
+        val copied = copiedText()
         when {
             copied.isNullOrBlank() -> inform("Não há texto copiado para colar.", isError = true)
             textTool.append(copied, separator = "\n") -> inform("Texto colado.")
@@ -698,6 +1014,7 @@ class MainActivity : ComponentActivity() {
         speechRecognition.cancel()
         pdf.cancelAdvance()
         library.library.forgetDeleted()
+        describer.cancel()
         textToSpeech.stop()
         val message = viewModel.closeTool()
         if (viewModel.uiState.value.autoRead) textToSpeech.speak(message)
@@ -717,7 +1034,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val LIBRARY_FULL =
-            "A biblioteca está cheia, com ${Library.MAX_ITEMS} textos. Apague algum para salvar outro."
+            "A biblioteca está cheia, com ${Library.MAX_ITEMS} itens. Apague algum para salvar outro."
         const val SAVE_FAILED =
             "Não foi possível salvar o texto. Verifique o espaço livre do celular."
         const val VOICE_UNAVAILABLE =

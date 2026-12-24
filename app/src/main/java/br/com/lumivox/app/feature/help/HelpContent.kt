@@ -59,19 +59,25 @@ val helpTopics = listOf(
     ),
     HelpTopic(
         title = "Biblioteca",
-        text = "Guarda os textos que você salvou em ouvir texto e em Braille. Cada texto tem um " +
-            "número, que você usa para escolher pela voz. Os textos ficam só neste celular: " +
-            "desinstalar o aplicativo apaga todos.",
+        text = "Guarda os textos e as descrições que você salvou. Toque em inserir para copiar " +
+            "PDFs, fotos e outros arquivos do celular para cá. Cada item tem um número, que você " +
+            "usa para escolher pela voz. Limpar apaga tudo, depois de confirmar. Os itens ficam " +
+            "só neste celular: desinstalar o aplicativo apaga todos.",
         commands = listOf(
-            "ouvir lista", "abrir 1", "ouvir 1", "braille 1", "apagar 1", "desfazer", "voltar"
+            "ouvir lista", "abrir 1", "ouvir 1", "braille 1", "apagar 1", "inserir", "limpar",
+            "desfazer", "voltar"
         ),
         feature = FeatureAction.LIBRARY
     ),
     HelpTopic(
         title = "Descrever imagem",
-        text = "Este recurso ainda não funciona. Ele virá em uma próxima versão.",
-        feature = FeatureAction.DESCRIBE_IMAGE,
-        canOpen = false
+        text = "Tire uma foto ou escolha uma da galeria e ouça a descrição dela. Salvar guarda a " +
+            "descrição na biblioteca. Precisa de internet e de uma chave grátis do Gemini, que " +
+            "você coloca nos ajustes. A foto é enviada ao Google, então não use fotos de " +
+            "documentos nem fotos íntimas. A descrição é feita por inteligência artificial e " +
+            "pode ter erros: não confie só nela para remédios, dinheiro ou segurança.",
+        commands = listOf("tirar foto", "escolher foto", "ouvir", "salvar", "de novo", "voltar"),
+        feature = FeatureAction.DESCRIBE_IMAGE
     ),
     HelpTopic(
         title = "Criar atividade",
@@ -82,7 +88,7 @@ val helpTopics = listOf(
     HelpTopic(
         title = "Ajustes",
         text = "Na tela inicial, toque na engrenagem para ligar ou desligar o alto contraste, a " +
-            "fonte ampliada e a leitura automática. Com a leitura automática desligada, o " +
+            "fonte ampliada e a leitura automática, ou para colocar a chave do Gemini. Com a leitura automática desligada, o " +
             "aplicativo só fala quando você toca em um botão de ouvir."
     ),
     HelpTopic(

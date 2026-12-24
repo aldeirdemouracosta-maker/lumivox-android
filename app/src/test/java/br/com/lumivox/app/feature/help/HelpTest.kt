@@ -1,6 +1,7 @@
 package br.com.lumivox.app.feature.help
 
 import br.com.lumivox.app.feature.calculator.SpokenMath
+import br.com.lumivox.app.feature.describe.parseDescribeCommand
 import br.com.lumivox.app.feature.home.FeatureAction
 import br.com.lumivox.app.feature.home.HomeViewModel
 import br.com.lumivox.app.feature.library.parseLibraryCommand
@@ -41,6 +42,7 @@ class HelpTest {
         }
         topic("Ler PDF").commands.forEach { assertNotNull(it, parsePdfCommand(it)) }
         topic("Biblioteca").commands.forEach { assertNotNull(it, parseLibraryCommand(it)) }
+        topic("Descrever imagem").commands.forEach { assertNotNull(it, parseDescribeCommand(it)) }
         topic("Usar esta ajuda").commands.forEach { assertNotNull(it, parse(it)) }
         assertEquals("12+8", SpokenMath.parse("doze mais oito"))
         assertEquals("20+5", SpokenMath.parse("mais cinco", previousResult = "20"))

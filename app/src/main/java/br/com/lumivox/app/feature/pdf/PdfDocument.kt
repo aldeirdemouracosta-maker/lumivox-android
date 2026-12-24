@@ -1,5 +1,6 @@
 package br.com.lumivox.app.feature.pdf
 
+import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -42,7 +43,8 @@ internal class PdfDocument private constructor(
         }
 
         private fun displayName(context: Context, uri: Uri): String {
-            val name = runCatching {
+            // Os PDFs da biblioteca são arquivos do próprio aplicativo.
+            val name = if (uri.scheme == ContentResolver.SCHEME_FILE) uri.lastPathSegment else runCatching {
                 context.contentResolver
                     .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
                     ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }

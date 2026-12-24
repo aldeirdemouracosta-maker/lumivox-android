@@ -72,6 +72,7 @@ class HomeViewModelTest {
         listOf(
             FeatureAction.LISTEN_TEXT,
             FeatureAction.READ_PDF,
+            FeatureAction.DESCRIBE_IMAGE,
             FeatureAction.BRAILLE,
             FeatureAction.SPOKEN_CALCULATOR,
             FeatureAction.LIBRARY,
@@ -90,13 +91,11 @@ class HomeViewModelTest {
     fun `cartoes que ainda nao funcionam avisam e continuam na tela inicial`() {
         val viewModel = HomeViewModel()
 
-        listOf(FeatureAction.DESCRIBE_IMAGE, FeatureAction.CREATE_ACTIVITY).forEach { feature ->
-            val message = viewModel.selectFeature(feature)
+        val message = viewModel.selectFeature(FeatureAction.CREATE_ACTIVITY)
 
-            assertTrue(message, message.startsWith("${feature.title} ainda não está disponível"))
-            assertEquals(message, viewModel.uiState.value.statusMessage)
-            assertEquals(null, viewModel.uiState.value.openTool)
-        }
+        assertTrue(message, message.startsWith("Criar atividade ainda não está disponível"))
+        assertEquals(message, viewModel.uiState.value.statusMessage)
+        assertEquals(null, viewModel.uiState.value.openTool)
     }
 
     @Test

@@ -14,7 +14,8 @@ celulares, tablets e janelas redimensionáveis.
 - descrições semânticas para TalkBack;
 - estado da tela centralizado em `HomeViewModel`;
 - ajuda falada sobre cada recurso e seus comandos de voz;
-- biblioteca de textos salvos no aparelho, para abrir em Ouvir texto ou Braille;
+- descrição de fotos pelo Gemini, com a chave de cada pessoa cifrada no aparelho;
+- biblioteca de textos, PDFs, fotos e outros arquivos, guardados só no aparelho;
 - conversão de texto em Braille de seis pontos, com descrição falada dos pontos;
 - leitura de PDFs com texto, página por página, sem internet;
 - leitura em voz alta de texto digitado, colado ou ditado;
@@ -22,8 +23,8 @@ celulares, tablets e janelas redimensionáveis.
 - testes unitários da lógica principal;
 - automação de APK debug e release assinado no GitHub Actions.
 
-Os oito recursos estão navegáveis e fornecem retorno falado. Descrição de imagem
-e criação por IA são camadas funcionais das próximas etapas. PDFs digitalizados, só com imagens, ainda não são lidos.
+Criar atividade é uma camada funcional das próximas etapas. A chave do Gemini colada no
+aplicativo serve para testes; para publicar, a chave deve ficar em um servidor próprio. PDFs digitalizados, só com imagens, ainda não são lidos.
 
 ## Requisitos
 
