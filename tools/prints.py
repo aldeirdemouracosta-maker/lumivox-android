@@ -104,7 +104,77 @@ def outros():
     tap("mais"); tap("8"); tap("igual"); wait("20", True)
     shot("08-calculadora"); ok("12 mais 8 deu 20"); tap("Voltar ao menu principal")
     card("Ajuda"); wait("Primeiros passos"); shot("09-ajuda"); ok("Ajuda abre"); tap("Voltar ao menu principal")
-    card("Descrever imagem"); wait("ainda não está disponível", True); shot("10-aviso-em-breve"); ok("aviso do cartão")
+    card("Criar atividade"); wait("ainda não está disponível", True); shot("10-aviso-em-breve"); ok("aviso do cartão")
+
+FALSA = "chave-falsa-para-teste-000000"
+
+def put_files():
+    pdf_file(); Path("bilhete.txt").write_text("Bilhete com acentuação", encoding="utf-8")
+    Path("dados.xyz").write_bytes(b"\x00\x01dados")
+    Path("foto-teste.png").write_bytes(adb("exec-out", "screencap", "-p"))
+    for f in ("teste.pdf", "bilhete.txt", "dados.xyz", "foto-teste.png"): adb("push", f, "/sdcard/Download/" + f)
+    adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary", check=False)
+    for f in ("teste.pdf", "bilhete.txt", "dados.xyz", "foto-teste.png"):
+        adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file:///sdcard/Download/" + f, check=False)
+    time.sleep(2)
+
+def insert(name):
+    tap("INSERIR"); time.sleep(3)
+    if not find(name): tap("Show roots"); tap("Downloads")
+    tap(name); time.sleep(2)
+
+def enter_key():
+    wait("Chave do Gemini"); write(FALSA); shot("chave-digitada")
+    assert not find(FALSA), "a chave aparece na tela"
+    if not find("SALVAR"): adb("shell", "input", "keyevent", "BACK"); time.sleep(1)
+    tap("SALVAR")
+
+def biblioteca():
+    start(); put_files(); card("Biblioteca"); wait("A biblioteca está vazia", True); shot("20-biblioteca-vazia")
+    for name in ("teste.pdf", "foto-teste.png", "bilhete.txt", "dados.xyz"):
+        insert(name); wait("1 item inserido na biblioteca.", True); ok("inserido " + name)
+    insert("teste.pdf"); wait("já estava na biblioteca", True); ok("repetido avisado")
+    shot("21-biblioteca-com-arquivos")
+    adb("shell", "am", "force-stop", APP); start(); card("Biblioteca"); wait("1. dados.xyz", True); wait("2. Bilhete com acentuação", True)
+    ok("itens continuam após encerrar o app")
+    tap("Abrir arquivo 1 em outro aplicativo"); time.sleep(2); shot("22-arquivo-outro-app")
+    if not find("LIMPAR"): adb("shell", "input", "keyevent", "BACK"); time.sleep(1)
+    tap("Abrir texto 2 em ouvir texto"); wait("Bilhete com acentuação", True); tap("Voltar ao menu principal"); ok("texto abre")
+    card("Biblioteca"); adb("shell", "input", "swipe", "540", "1100", "540", "400", "300"); time.sleep(1)
+    tap("Abrir PDF 4 em ler PDF"); wait("O Lumivox leu este PDF", True, 20); wait("teste"); shot("23-pdf-da-biblioteca"); ok("PDF abre pela biblioteca")
+    tap("Voltar ao menu principal"); card("Biblioteca")
+    if not find("Descrever foto 3"): adb("shell", "input", "swipe", "540", "1100", "540", "700", "300"); time.sleep(1)
+    tap("Descrever foto 3"); wait("Chave do Gemini", seconds=20); shot("24-pede-chave"); enter_key()
+    wait("não aceitou a chave", True, 30); shot("25-chave-recusada"); ok("foto enviada e recusa do Google explicada")
+    tap("Voltar ao menu principal"); card("Biblioteca"); tap("LIMPAR"); wait("Limpar a biblioteca?"); shot("26-confirmar-limpar")
+    tap("CANCELAR"); wait("1. dados.xyz", True); tap("LIMPAR"); tap("APAGAR TUDO"); wait("A biblioteca está vazia", True)
+    shot("27-limpa"); tap("DESFAZER APAGAR"); wait("1. dados.xyz", True); ok("limpar e desfazer")
+    tap("LIMPAR"); tap("APAGAR TUDO"); tap("Voltar ao menu principal"); card("Biblioteca"); wait("A biblioteca está vazia", True)
+    assert not find("DESFAZER APAGAR"); ok("limpeza definitiva ao sair")
+
+def descrever():
+    start(); adb("shell", "mkdir", "-p", "/sdcard/Pictures"); Path("f.png").write_bytes(adb("exec-out", "screencap", "-p"))
+    adb("push", "f.png", "/sdcard/Pictures/f.png")
+    adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary", check=False)
+    tap("Abrir configurações de acessibilidade"); tap("Chave do Gemini"); wait("CRIAR CHAVE NO SITE"); shot("30-chave"); enter_key()
+    wait("Chave do Gemini guardada.", True); ok("chave guardada pelos ajustes")
+    adb("shell", "am", "force-stop", APP); start(); card("Descrever imagem"); shot("31-descrever")
+    assert not find("COLOCAR CHAVE DO GEMINI"), "a chave se perdeu"; ok("chave continua após encerrar o app")
+    tap("GALERIA"); time.sleep(4); shot("32-galeria"); tap("Photo taken", True)
+    for b in ("Add", "Done"):
+        if find(b): tap(b); break
+    wait("não aceitou a chave", True, 30); wait("Foto escolhida"); shot("33-foto-galeria"); ok("foto da galeria chega ao Google")
+    adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
+    adb("shell", "settings", "put", "system", "user_rotation", "1"); time.sleep(3); wait("Foto escolhida"); shot("34-deitado")
+    adb("shell", "settings", "put", "system", "user_rotation", "0"); time.sleep(3); ok("girar mantém a foto")
+
+def camera():
+    start(); card("Descrever imagem"); tap("TIRAR FOTO"); time.sleep(6); shot("40-camera")
+    for _ in range(4):
+        for b in ("NEXT", "Next", "While using the app", "Allow", "Got it", "OK"):
+            if find(b): tap(b); break
+    shot("41-camera"); tap("Shutter"); time.sleep(4); shot("42-tirada")
+    tap("Done"); wait("Chave do Gemini", seconds=20); shot("43-foto-da-camera"); ok("foto da câmera chega ao app")
 
 def visual():
     start(); card("Braille"); write("Lumivox PDF 12,5 e um texto comprido para quebrar a linha em Braille")
@@ -123,7 +193,7 @@ def visual():
 adb("install", "-r", "lumivox-release-teste.apk")
 adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "0")
 try:
-    {"textos": textos, "pdf": pdf, "outros": outros, "visual": visual}[sys.argv[1]]()
+    {"textos": textos, "pdf": pdf, "outros": outros, "visual": visual, "biblioteca": biblioteca, "descrever": descrever, "camera": camera}[sys.argv[1]]()
 finally:
     log = adb("logcat", "-d", "-b", "crash", check=False).decode("utf-8", "replace")
     print("FALHAS DO APP:", log if APP in log else "nenhuma")

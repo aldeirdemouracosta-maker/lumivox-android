@@ -15,10 +15,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        roteiro: [ textos, pdf, outros, visual ]
+        roteiro: [ textos, pdf, outros, visual, biblioteca, descrever, camera ]
+        api: [ 34 ]
+        include:
+          - roteiro: biblioteca
+            api: 26
     steps:
       - uses: actions/checkout@v4
-      - name: Baixar a versão final de teste do PR 11
+      - name: Baixar a versão final de teste do PR 12
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run download "$(cat tools/run-id.txt)" --name Lumivox-Android-release-teste
@@ -29,7 +33,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
@@ -38,5 +42,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: prints-${{ matrix.roteiro }}
+          name: prints-${{ matrix.roteiro }}-${{ matrix.api }}
           path: prints
