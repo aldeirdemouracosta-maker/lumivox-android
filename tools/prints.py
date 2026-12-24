@@ -32,6 +32,9 @@ def wait(label, part=False, seconds=12):
     while time.time() < end:
         p = find(label, part)
         if p: return p
+        # Só a tela inicial do emulador; um travamento do Lumivox continua derrubando o teste.
+        w = find("Pixel Launcher isn't responding") and find("Wait")
+        if w: adb("shell", "input", "tap", str(w[0]), str(w[1])); print("AVISO: a tela inicial do emulador travou")
         time.sleep(0.5)
     shot("falha")
     raise RuntimeError(f"não apareceu: {label}\n" + "\n".join(str(labels(n)) for n in nodes() if any(labels(n))))
@@ -50,8 +53,11 @@ def start():
 def card(title):
     for _ in range(5):
         if find(f"Abrir {title}"): break
+        w = find("Pixel Launcher isn't responding") and find("Wait")
+        if w: adb("shell", "input", "tap", str(w[0]), str(w[1])); time.sleep(1); continue
         adb("shell", "input", "swipe", "540", "1700", "540", "1000", "300"); time.sleep(0.7)
     tap(f"Abrir {title}")
+    if find("Pixel Launcher isn't responding"): tap("Wait"); tap(f"Abrir {title}")
 
 def write(text):
     n = next(n for n in nodes() if n.get("class") == "android.widget.EditText")

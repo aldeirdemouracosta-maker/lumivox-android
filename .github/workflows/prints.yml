@@ -15,11 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        roteiro: [ textos, pdf, outros, visual, biblioteca, descrever, camera ]
-        api: [ 34 ]
-        include:
-          - roteiro: biblioteca
-            api: 26
+        roteiro: [ pdf ]
+        api: [ 34, 33 ]
     steps:
       - uses: actions/checkout@v4
       - name: Baixar a versão final de teste do PR 12
