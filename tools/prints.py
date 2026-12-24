@@ -44,6 +44,8 @@ def shot(name):
 
 def start():
     adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity"); time.sleep(3)
+    # Só a tela inicial do emulador; um travamento do Lumivox continua derrubando o teste.
+    if find("Pixel Launcher isn't responding"): tap("Wait"); print("AVISO: a tela inicial do emulador travou")
 
 def card(title):
     for _ in range(5):
@@ -163,7 +165,7 @@ def descrever():
     tap("GALERIA"); time.sleep(4); shot("32-galeria"); tap("Photo taken", True)
     for b in ("Add", "Done"):
         if find(b): tap(b); break
-    wait("não aceitou a chave", True, 30); wait("Foto escolhida"); shot("33-foto-galeria"); ok("foto da galeria chega ao Google")
+    wait("não aceitou a chave", True, 30); wait("Foto escolhida"); assert not find("Esta foto ainda não foi descrita. Toque em descrever."), "erro não aparece por inteiro"; shot("33-foto-galeria"); ok("foto da galeria chega ao Google")
     adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
     adb("shell", "settings", "put", "system", "user_rotation", "1"); time.sleep(3); wait("Foto escolhida"); shot("34-deitado")
     adb("shell", "settings", "put", "system", "user_rotation", "0"); time.sleep(3); ok("girar mantém a foto")
@@ -187,7 +189,7 @@ def visual():
         n = [n for n in nodes() if n.get("checkable") == "true"][i]
         x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
         adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(1)
-    adb("shell", "input", "keyevent", "BACK"); time.sleep(1); shot("14-inicio-contraste-fonte")
+    adb("shell", "input", "keyevent", "BACK"); time.sleep(1); assert not find("Chave do Gemini"), "Ajustes exige dois voltar"; shot("14-inicio-contraste-fonte")
     card("Braille"); shot("15-braille-contraste-fonte"); ok("roteiro visual")
 
 adb("install", "-r", "lumivox-release-teste.apk")
